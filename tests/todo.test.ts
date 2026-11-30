@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import '../modules/todo/index.ts';
+import { owner } from '../src/core/agents.ts';
+import { harness } from './fixtures/harness.ts';
+
+test('project tasks sort, export, reject stale writes and undo through the gateway', async t => {
+  const { gateway } = await harness(t, { PM_MODULES_DIR: fileURLToPath(new URL('../modules/', import.meta.url)) });
+  const submit = (name: string, input: unknown) => gateway.submit(owner, 'todo.' + name, input);
+  async function write(name: string, input: unknown) {
+    const receipt = await submit(name, input);
+    assert.equal(receipt.state, 'succeeded', name + ': ' + receipt.error);
+    return receipt;
+  }
+  const undo = async (receipt: { id: string }) => assert.equal((await gateway.undo(receipt.id)).undoState, 'succeeded');
+  const overview = () => gateway.read('todo.overview');
+  const create = await write('project.create', { name: '甲', note: '說明' });
+  const project = (create.result as { id: string }).id;
+  const other = ((await write('project.create', { name: '乙' })).result as { id: string }).id;
+  const detail = () => gateway.read('todo.detail', { id: project });
+  const p = (await detail()).project;
+  const edit = await write('project.edit', { id: project, updated: p.updated, name: '新版' });
+  assert.equal((await submit('project.delete', { id: project, updated: p.updated })).error, 'action_conflict');
+  await undo(edit);
+  const archive = await write('project.archive', { id: project, archived: true });
+  assert.equal((await detail()).project.archived, 1);
+  const unarchive = await write('project.archive', { id: project, archived: false });
+  await undo(unarchive); await undo(archive);
+  const removed = await write('project.delete', { id: project });
+  await undo(removed);
+  assert.deepEqual((await detail()).project, p);
+  const undated = await write('task.create', { project, title: '未排程' });
+  const a = await write('task.create', { project, title: '校稿', due: '2000-01-01', note: '附註' });
+  const b = await write('task.create', { project, title: '寄出', due: '2000-01-01' });
+  const [first, second, last] = (await detail()).tasks;
+  assert.deepEqual([first.title, second.title, last.title], ['校稿','寄出','未排程']);
+  const counts = (await overview()).projects.find((row: { id: string }) => row.id === project);
+  assert.deepEqual([counts.open, counts.overdue], [3,2]);
+  assert.equal((await submit('project.delete', { id: project })).error, 'action_conflict');
+  const target = { id: first.id, updated: first.updated };
+  const edited = await write('task.edit', { ...target, title: '新版', due: null });
+  assert.equal((await submit('task.delete', target)).error, 'action_conflict');
+  await undo(edited);
+  const reordered = await write('task.reorder', { id: second.id, position: 0 });
+  assert.equal((await detail()).tasks[0].id, second.id);
+  await undo(reordered);
+  const moved = await write('task.move', { ...target, project: other });
+  assert.equal((await gateway.read('todo.detail', { id: other })).tasks[0].id, first.id);
+  await undo(moved);
+  const done = await write('task.toggle', target);
+  assert.ok((await detail()).tasks.at(-1).done_at);
+  assert.equal((await overview()).projects.find((row: { id: string }) => row.id === project).overdue, 1);
+  const { markdown } = await gateway.read('todo.export', { id: project });
+  for (const text of ['# 甲','說明','[x] 校稿','2000-01-01','附註','[ ] 未排程']) assert.ok(markdown.includes(text));
+  const deleted = await write('task.delete', { id: first.id });
+  await undo(deleted); await undo(done);
+  assert.deepEqual((await detail()).tasks[0], first);
+  for (const bad of [{ title: ' ' }, { due: '2025-02-29' }, { done_at: 0 }, { project: 'bad' }])
+    await assert.rejects(submit('task.create', { title: '測試', project, ...bad }), { code: 'invalid_input' });
+  await assert.rejects(gateway.read('todo.detail', { id: project, extra: true }), { code: 'invalid_input' });
+  for (const receipt of [a,b,undated,create]) await undo(receipt);
+});

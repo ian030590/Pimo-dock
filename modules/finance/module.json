@@ -1,0 +1,8 @@
+{
+  "id": "finance", "name": "記帳", "group": "生活", "version": "1.0.0", "migrations": "./migrations",
+  "provides": { "actions": [
+    { "name": "finance.import", "risk": "reversible" },
+    { "name": "finance.edit", "risk": "reversible" },
+    { "name": "finance.month", "risk": "read" }
+  ] }
+}

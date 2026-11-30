@@ -1,0 +1,15 @@
+{"type":"user","uuid":"sample-u","message":{"role":"user","content":"Count the paper boats."}}
+{"type":"assistant","uuid":"sample-a","message":{"role":"assistant","content":[{"type":"text","text":"Three boats."},{"type":"tool_use","id":"sample-tool","name":"Read","input":{"file_path":"boats.txt"}}]}}
+{"type":"user","isMeta":true,"message":{"role":"user","content":"Internal sample"}}
+{"type":"user","isSidechain":true,"message":{"role":"user","content":"Internal sample"}}
+{"type":"user","toolUseResult":true,"message":{"role":"user","content":"Internal sample"}}
+{"type":"user","message":{"role":"user","content":"  <command-name>Sample"}}
+{"type":"user","message":{"role":"user","content":"  <command-message>Sample"}}
+{"type":"user","message":{"role":"user","content":"  <command-args>Sample"}}
+{"type":"user","message":{"role":"user","content":"  <local-command-stdout>Sample"}}
+{"type":"user","message":{"role":"user","content":"  <local-command-caveat>Sample"}}
+{"type":"user","message":{"role":"user","content":"  <system-reminder>Sample"}}
+{"type":"user","message":{"role":"user","content":"  <bash-input>Sample"}}
+{"type":"user","message":{"role":"user","content":"  <bash-stdout>Sample"}}
+{"type":"user","message":{"role":"user","content":"  <task-notification>Sample"}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"thinking","thinking":"Sample"}]}}

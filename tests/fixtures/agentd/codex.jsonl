@@ -1,0 +1,11 @@
+{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Sort the buttons."}]}}
+{"type":"response_item","payload":{"type":"function_call","call_id":"sort-tool","name":"exec_command","arguments":"{\"cmd\":\"sort buttons.txt\"}"}}
+{"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Blue goes first."}]}}
+{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"  <environment_context> sample"}]}}
+{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"  <user_instructions> sample"}]}}
+{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"  <INSTRUCTIONS> sample"}]}}
+{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"  # AGENTS.md instructions sample"}]}}
+{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"  <another-tag> sample"}]}}
+{"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"Internal sample"}]}}
+{"type":"response_item","payload":{"type":"message","role":"system","content":[{"type":"input_text","text":"Internal sample"}]}}
+{"type":"response_item","payload":{"type":"reasoning","role":"assistant","content":[{"type":"text","text":"Internal sample"}]}}

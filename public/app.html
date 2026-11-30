@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#121212">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>今天 | Pimo</title>
+  <link rel="icon" type="image/svg+xml" href="/mark.svg">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/palette.css">
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body class="shell" data-session="loading">
+  <a class="skip-link" id="skip" href="#main">跳至主要內容</a>
+  <template id="nav-items">
+    <a class="nav-link" href="#today"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-12 5h3"/></svg>今天</a>
+    <a class="nav-link" href="#life"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 11 9-7 9 7m-16-2v11h14V9M10 20v-6h4v6"/></svg>生活</a>
+    <a class="nav-link" href="#work"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 12h18m-11 0v3h4v-3"/></svg>工作</a>
+    <a class="nav-link" href="#data"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>學習</a>
+    <a class="nav-link" href="#connections"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3-.5 2-2 .9-2-.6-2 3.4L5 10v3l-1.5 1.4 2 3.4 2-.6 2 .9.5 2h4l.5-2 2-.9 2 .6 2-3.4L19 13v-3l1.5-1.3-2-3.4-2 .6-2-.9L14 3Z"/><circle cx="12" cy="11.5" r="3"/></svg>設定</a>
+  </template>
+  <header class="phone-shell"><span class="brand"><img src="/logo.svg" alt="Pimo"></span><button type="button" class="approval-bell" aria-label="待核可，沒有項目"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5Zm5 3a2 2 0 0 0 4 0"/></svg><span class="approval-badge" aria-hidden="true" hidden></span></button></header>
+  <aside class="rail">
+    <div class="brand"><img src="/logo.svg" alt="Pimo"></div>
+    <nav id="rail-nav" aria-label="主要導覽"><button type="button" class="approval-bell" aria-label="待核可，沒有項目"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5Zm5 3a2 2 0 0 0 4 0"/></svg><span class="approval-badge" aria-hidden="true" hidden></span></button></nav>
+  </aside>
+  <main id="main" tabindex="-1">
+    <section class="gate panel" id="loading" aria-busy="true"><p>正在讀取 Pimo…</p><div class="skeleton" aria-hidden="true"></div></section>
+    <noscript>請在瀏覽器開啟 JavaScript，以使用 Pimo。</noscript>
+    <section class="gate panel" id="signin" hidden><p class="brand"><img src="/logo.svg" alt="Pimo"></p><h1 tabindex="-1">請先登入</h1><div class="problem" id="signin-problem"></div></section>
+    <div id="refresh-problem" class="problem panel" hidden></div>
+    <div id="command-problem" class="problem panel" tabindex="-1" hidden></div>
+    <div id="workspace" hidden>
+      <div id="today" class="home" data-view>
+        <div class="panel agenda">
+          <div class="day-start">
+            <header class="day-heading"><div><h1 tabindex="-1"><time id="date"></time></h1><p id="weekday"></p></div></header>
+            <section class="next" aria-label="下一件事"><span>下一件事</span><strong id="next-empty">目前沒有待處理的事。</strong><a id="next-link" href="#approvals" hidden></a></section>
+            <div id="quick-slot" class="quick-slot">
+              <div id="quick-box">
+                <p id="quick-unavailable" class="quiet"><strong>快速記錄</strong><span>尚未開放</span></p>
+                <form id="quick-entry" hidden>
+                  <div id="quick-feedback" hidden>
+                    <p id="quick-message"></p>
+                    <div class="quick-actions" role="group" aria-label="更正或復原記錄">
+                      <button type="button" class="button" data-kind="expense">花費</button>
+                      <button type="button" class="button" data-kind="food">飲食</button>
+                      <button type="button" class="button" data-kind="todo">待辦</button>
+                      <button type="button" class="button" id="undo-entry">復原</button>
+                    </div>
+                  </div>
+                  <label for="entry-text">快速記錄</label>
+                  <div class="input-row"><input id="entry-text" type="text" maxlength="180" required placeholder="午餐 120、買牛奶…" autocomplete="off" aria-describedby="quick-hint"><button type="submit" class="button primary">記下</button></div>
+                  <p class="meta" id="quick-hint">輸入金額記花費，輸入 kcal 記飲食，其他文字加入待辦。</p>
+                </form>
+              </div>
+            </div>
+          </div>
+          <div class="agenda-lists">
+            <section><h2>行程</h2><p class="unavailable">尚未開放</p></section>
+            <section><h2>待辦</h2><ul id="todo-list"></ul><ul id="todo-exercise"></ul><p class="unavailable" id="todo-empty">尚未開放</p></section>
+          </div>
+        </div>
+        <section class="panel receipt" aria-labelledby="receipt-title">
+          <h2 id="receipt-title" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3Zm3 5h8m-8 4h8m-8 4h5"/></svg>今日明細</h2>
+          <div class="receipt-group"><dl><div class="receipt-total"><dt>花費</dt><dd id="expense-total">尚未開放</dd></div></dl>
+            <p id="today-bank" class="bank-notice" hidden></p><ul id="expense-lines"></ul></div>
+          <div class="receipt-group"><dl><div class="receipt-total"><dt>飲食</dt><dd id="home-food-score"></dd></div><div class="receipt-line"><dt>快速記錄</dt><dd id="food-total">尚未開放</dd></div></dl><ul id="food-lines"></ul></div>
+        </section>
+      </div>
+      <section id="approvals" data-view hidden class="hub approvals" aria-labelledby="approval-title">
+          <header><h1 id="approval-title" tabindex="-1">待核可</h1><p class="meta" id="approval-count" hidden></p></header>
+          <ul id="approval-list"></ul>
+          <p id="empty-approvals">目前沒有待核可項目。</p>
+      </section>
+      <section id="catalog" class="hub" data-view hidden>
+        <h1 tabindex="-1" id="catalog-title" class="sr-only"></h1>
+        <ul id="module-list" aria-labelledby="catalog-title" role="list"></ul>
+      </section>
+      <section id="todo" data-view hidden class="module-page">
+        <header class="ledger-header"><div><a class="back-link" href="#work" aria-label="返回工作"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 tabindex="-1">專案待辦</h1></div></header>
+        <p id="todo-state" role="status">正在讀取專案…</p>
+        <div id="todo-work" hidden>
+          <div class="ledger-feedback" id="todo-feedback" role="status" hidden><span></span><button class="button" id="todo-undo">復原</button></div>
+          <div class="todo-layout">
+            <div id="todo-projects"><button class="button primary" id="todo-new">新增專案</button><ul id="todo-project-list"></ul></div>
+            <div id="todo-detail">
+              <button class="button" id="todo-back">返回專案清單</button>
+              <h2 id="todo-name" tabindex="-1">請選擇專案</h2><p id="todo-note"></p>
+              <div id="todo-content" hidden>
+                <form id="todo-quick"><label>新增任務<input required maxlength="160" id="todo-title"></label><button class="button primary">新增</button></form>
+                <div class="todo-tools"><button class="button" id="todo-edit">管理專案</button><button class="button" id="todo-export">匯出 Markdown</button></div>
+                <ul id="todo-open"></ul><p id="todo-open-empty">目前沒有未完成任務。</p>
+                <details id="todo-done"><summary></summary><ul></ul></details>
+              </div>
+            </div>
+          </div>
+          <dialog id="todo-dialog" aria-labelledby="todo-heading"><form id="todo-editor">
+            <h2 id="todo-heading"></h2><div id="todo-fields"></div><div class="todo-tools" id="todo-controls"></div>
+            <div class="problem" tabindex="-1" hidden></div>
+          </form></dialog>
+        </div>
+      </section>
+      <section id="exercise" data-view hidden class="module-page">
+        <header class="ledger-header"><div><a class="back-link" href="#life" aria-label="返回生活"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 tabindex="-1">運動</h1></div><button id="exercise-new" class="button month-icon" aria-label="規劃運動" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></header>
+        <p id="exercise-state" role="status">正在讀取今日規劃…</p>
+        <div id="exercise-work"></div>
+        <dialog id="exercise-sheet" aria-labelledby="exercise-heading">
+          <header><h2 id="exercise-heading"></h2><button id="exercise-close" class="button ex-icon" aria-label="關閉"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header><div class="ex-scroll"><div id="exercise-fields"></div>
+          <div class="problem" hidden tabindex="-1"></div></div><footer id="exercise-footer" hidden></footer>
+        </dialog>
+      </section>
+      <section id="calendar" data-view hidden class="module-page">
+        <header class="ledger-header"><div><a class="back-link" href="#life" aria-label="返回生活"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 tabindex="-1">日曆</h1></div><button id="calendar-new" class="button month-icon" aria-label="新增行程" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></header>
+        <p id="calendar-state" role="status">正在讀取日曆…</p>
+        <div id="calendar-work" hidden>
+          <div id="calendar-feedback" class="ledger-feedback" role="status" hidden><span></span><button id="calendar-undo" class="button">復原</button></div>
+          <div class="calendar-layout">
+            <div>
+              <div class="month-bar">
+                <h2 id="calendar-month"></h2>
+                <button class="button month-today" id="calendar-today">今天</button>
+                <button id="calendar-prev" class="button month-icon" aria-label="上個月"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+                <button id="calendar-next" class="button month-icon" aria-label="下個月"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+              </div>
+              <div id="calendar-grid" class="month-grid" aria-label="選擇日期" role="group"></div>
+            </div>
+            <div><h2 id="calendar-day"></h2><div id="calendar-agenda"></div><button id="calendar-export" class="button">匯出 iCalendar</button></div>
+          </div>
+        </div>
+        <dialog id="calendar-sheet" aria-labelledby="calendar-heading">
+          <h2 id="calendar-heading">新增行程</h2>
+          <p id="calendar-series" hidden>編輯或刪除會套用到整個系列。</p>
+          <div class="problem" tabindex="-1" hidden></div>
+          <form id="calendar-form">
+            <label>標題<input name="title" required maxlength="160"></label>
+            <label><input name="allDay" type="checkbox"> 全天</label>
+            <label>開始<input name="start" type="date" required></label><label>結束<input name="end" type="date" required></label>
+            <small id="calendar-zone">台北時間</small>
+            <label>地點<input name="location" maxlength="320"></label>
+            <label>備註<textarea name="note" rows="2" maxlength="24000"></textarea></label>
+            <label>重複<select name="repeat"><option value="none">不重複</option><option value="daily">每天</option><option value="weekly">每週</option><option value="monthly">每月</option><option value="yearly">每年</option></select></label>
+            <label id="calendar-until" hidden>重複至（選填）<input name="until" type="date"></label>
+            <div class="calendar-tools"><button class="button primary">儲存</button><button class="button" type="button" id="calendar-cancel">取消</button><button class="button" type="button" id="calendar-delete">刪除</button></div>
+          </form>
+        </dialog>
+      </section>
+      <section id="food" data-view hidden class="module-page">
+        <header class="ledger-header"><div><a class="back-link" href="#life" aria-label="返回生活"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 tabindex="-1">飲食</h1></div><button id="food-new" class="button primary" aria-label="新增餐點照片">＋</button></header>
+        <p id="food-state" role="status">正在讀取飲食紀錄…</p>
+        <div id="food-work" hidden>
+          <label>紀錄日期 <input type="date" id="food-date" required></label>
+          <h2>當日平均</h2><strong id="food-score"></strong>
+          <div class="food-period"><button type="button" class="button" id="food-seven">7 天</button><button type="button" class="button" id="food-month">30 天</button></div>
+          <div id="food-chart"><svg viewBox="0 0 320 100" role="img" hidden></svg><p></p></div>
+          <div class="ledger-feedback" id="food-feedback" role="status" hidden><span></span><button class="button" id="food-undo">復原</button></div>
+          <div class="food-layout"><div><h2>當日餐次</h2><div id="food-meals"></div></div><details><summary>編輯明細</summary><div id="food-detail"></div></details></div>
+          <button class="button" id="food-barcode">商品條碼</button> <button class="button" id="food-manual">手動記錄</button> <button class="button" id="food-target">每日目標</button>
+          <details><summary>食物庫</summary><button class="button" id="food-create">新增食物</button>
+            <label>搜尋食物 <input type="search" id="food-search"></label><div id="food-library"></div>
+          </details>
+          <details><summary>常吃餐點</summary><div id="food-templates"></div></details>
+          <button class="button" id="food-export">匯出 CSV</button>
+          <dialog id="food-sheet" aria-labelledby="food-heading"><form id="food-form">
+            <h2 id="food-heading"></h2><div class="problem" tabindex="-1" hidden></div><div id="food-fields"></div>
+            <datalist id="food-options"></datalist>
+            <button class="button primary">儲存</button> <button type="button" class="button" id="food-cancel">取消</button>
+          </form></dialog>
+        </div>
+      </section>
+      <section id="literature" data-view hidden class="module-page">
+        <header class="ledger-header"><div><a class="back-link" href="#data" aria-label="返回學習"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 tabindex="-1">文獻</h1></div><button class="button primary" id="lit-sync">同步</button></header>
+        <p id="lit-state" role="status">正在讀取文獻…</p>
+        <div id="lit-work" hidden>
+          <button class="button" id="lit-settings">連線設定</button>
+          <div class="research-layout">
+            <div><label>搜尋文獻<input type="search" id="lit-search"></label>
+              <label>分類<select id="lit-filter"></select></label>
+              <ul id="lit-list"></ul><p id="lit-empty"></p></div>
+            <article id="lit-detail"></article>
+          </div>
+        </div>
+        <dialog id="lit-dialog" aria-labelledby="lit-heading"><form id="lit-form">
+          <h2 id="lit-heading">文獻連線設定</h2>
+          <fieldset><legend>Zotero</legend><p id="lit-zstate"></p>
+            <label>使用者 ID<input name="userId" inputmode="numeric" pattern="[0-9]{1,12}"></label>
+            <label>API 金鑰<input name="apiKey" type="password" pattern="[A-Za-z0-9]{24}" autocomplete="new-password"></label>
+            <label><input name="clearZ" type="checkbox">解除 Zotero 連線</label></fieldset>
+          <fieldset><legend>pCloud WebDAV</legend><p id="lit-wstate"></p>
+            <label>WebDAV 網址<input name="url" type="url" value="https://webdav.pcloud.com"></label>
+            <label>使用者名稱<input name="username" maxlength="254"></label>
+            <label>密碼<input name="password" type="password" maxlength="512" autocomplete="new-password"></label>
+            <label><input name="clearW" type="checkbox">解除 pCloud 連線</label></fieldset>
+          <div class="problem" tabindex="-1" hidden></div>
+          <button class="button primary">儲存</button><button class="button" type="button" id="lit-close">取消</button>
+        </form></dialog>
+      </section>
+      <section id="research" data-view hidden class="module-page">
+        <header class="ledger-header"><div><a class="back-link" href="#data" aria-label="返回學習"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 tabindex="-1">研究</h1></div></header>
+        <p id="research-state" role="status">正在讀取研究主題…</p>
+        <div id="research-work" hidden>
+          <div id="research-feedback" class="ledger-feedback" role="status" hidden><span></span><button class="button" id="research-undo">復原</button></div>
+          <div class="research-layout">
+            <div id="research-library">
+              <button class="button primary" id="research-new">新增主題</button>
+              <label>搜尋主題<input type="search" id="research-search" maxlength="160"></label>
+              <label>主題狀態<select id="research-status"><option value="">全部狀態</option><option>進行中</option><option>暫停</option><option>完成</option></select></label>
+              <ul id="research-list"></ul><p id="research-empty"></p>
+            </div>
+            <div id="research-detail">
+              <div id="research-question"><h2 id="research-topic-title" tabindex="-1" hidden></h2></div>
+              <div id="research-rag" hidden>
+                <section><div class="research-tools"><h3>文獻</h3><button type="button" class="button" id="research-add-paper" aria-label="加入文獻" aria-haspopup="dialog">＋</button></div>
+                  <p id="research-rag-state" role="status"></p><div id="research-papers"></div>
+                  <button type="button" class="button" id="research-retry" hidden>重試全文</button>
+                </section>
+                <section id="research-analysis" hidden><h3>分析</h3><form id="research-analysis-form">
+                  <div class="research-options">
+                    <label>種類<select name="kind"><option value="notes">筆記</option><option value="gaps">研究缺口</option><option value="statistics">統計方法</option><option value="methods">研究方法</option><option value="ask">自由提問</option></select></label>
+                    <label>範圍<select name="scope"><option value="topic">主題文獻</option><option value="library">整個文獻庫</option></select></label>
+                    <label>引擎<select name="engine"><option value="claude">Claude</option><option value="codex">Codex</option></select></label>
+                  </div>
+                  <label>補充問題<textarea name="prompt" maxlength="4000"></textarea></label>
+                  <p id="research-analysis-state" role="status"></p><button class="button primary" id="research-start">開始分析</button>
+                </form></section>
+                <section id="research-jobs-section" hidden><h3>草稿與工作</h3><div id="research-jobs"></div></section>
+                <section><h3>筆記</h3><div id="research-notes"></div></section>
+                <div class="problem" id="research-rag-problem" tabindex="-1" hidden></div>
+              </div>
+              <div id="research-sources"></div>
+            </div>
+          </div>
+          <dialog id="research-picker" aria-labelledby="research-picker-heading"><form id="research-picker-form">
+            <h2 id="research-picker-heading">加入文獻</h2>
+            <label>搜尋文獻<input type="search" id="research-paper-search"></label>
+            <fieldset id="research-choices" aria-label="文獻"></fieldset><p id="research-count" role="status"></p>
+            <div class="problem" tabindex="-1" hidden></div>
+            <div class="research-tools"><button class="button primary" id="research-add-selected">加入</button><button type="button" class="button" id="research-picker-close">取消</button></div>
+          </form></dialog>
+          <dialog id="research-citation" aria-labelledby="research-cite-title"><h2 id="research-cite-title"></h2><div id="research-cite-body"></div>
+            <div class="research-tools"><a href="#literature">前往文獻</a><button type="button" class="button" id="research-cite-close">關閉</button></div>
+          </dialog>
+          <dialog id="research-dialog" aria-labelledby="research-heading"><form id="research-form">
+            <h2 id="research-heading"></h2><div class="problem" tabindex="-1" hidden></div><div id="research-fields"></div>
+            <button class="button primary">儲存</button><button type="button" class="button" id="research-cancel">取消</button>
+          </form></dialog>
+        </div>
+      </section>
+      <section id="files" data-view hidden class="module-page">
+        <header class="ledger-header"><div><a class="back-link" href="#data" aria-label="返回學習"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 tabindex="-1">檔案</h1></div></header>
+        <p id="files-state" role="status">正在讀取檔案位置…</p>
+        <div id="files-work" hidden>
+          <label>搜尋檔案<input id="files-search" type="search" maxlength="160" placeholder="名稱、路徑、標籤或備註"></label>
+          <div id="files-kinds" class="files-tools" role="group" aria-label="依位置篩選"></div>
+          <label>集合<select id="files-filter"></select></label>
+          <div class="files-tools"><button class="button primary" id="files-new" aria-haspopup="dialog">＋ 新增檔案位置</button><button class="button" id="files-export">匯出 CSV</button></div>
+          <div id="files-feedback" class="ledger-feedback" role="status" hidden><span></span><button class="button" id="files-undo">復原</button></div>
+          <p id="files-empty" role="status"></p><div id="files-list"></div>
+          <dialog id="files-sheet" aria-labelledby="files-heading"><form id="files-form">
+            <h2 id="files-heading"></h2><div class="problem" tabindex="-1" hidden></div>
+            <label>名稱<input name="name" required maxlength="160"></label>
+            <label>位置<select name="kind"></select></label>
+            <label>連結或路徑<input name="path" required maxlength="4096" spellcheck="false"></label>
+            <label>集合<input name="collection" maxlength="160"></label>
+            <label>標籤（以逗號分隔）<input name="tags"></label>
+            <label>備註<textarea name="note" maxlength="8000" rows="3"></textarea></label>
+            <label><input type="checkbox" name="starred"> 加上星號</label>
+            <div class="files-tools"><button class="button primary">儲存</button><button type="button" class="button" id="files-cancel">取消</button><button type="button" class="button" id="files-delete">刪除位置</button></div>
+          </form></dialog>
+        </div>
+      </section>
+      <section id="agents" data-view hidden class="module-page">
+        <template id="agents-attach-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><polyline points="3,17 9,12 12,15 16,10 21,15"/></svg></template>
+        <template id="agents-send-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></template>
+        <div id="agents-index">
+          <header><a class="back-link" href="#work" aria-label="返回工作"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 tabindex="-1">Agents</h1><button class="button primary" id="agents-new" disabled>新聊天</button></header>
+          <p id="agents-offline" hidden></p><p id="agents-state" role="status">正在讀取聊天…</p><div id="agents-list"></div>
+        </div>
+        <article id="agents-chat" hidden>
+          <header><a class="back-link" id="agents-back" href="#agents" aria-label="返回聊天清單"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><div><h2 id="agents-title" tabindex="-1"></h2><small id="agents-path"></small></div><button class="back-link" id="agents-more" aria-label="更多" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg></button></header>
+          <div id="agents-stream" tabindex="0" aria-label="聊天紀錄"></div>
+          <button class="button" id="agents-jump" hidden>有新訊息</button>
+          <small id="agents-network" role="status"></small><span class="sr-only" id="agents-announce" role="status"></span>
+          <div id="agents-error" class="problem" hidden></div><div id="agents-dock"></div>
+        </article>
+        <dialog id="agents-create" aria-labelledby="agents-heading"><form id="agents-form">
+          <h2 id="agents-heading">新聊天</h2>
+          <fieldset><legend>選擇 Agent</legend><label><input type="radio" name="kind" value="claude" checked>Claude Code</label><label><input type="radio" name="kind" value="codex">Codex</label></fieldset>
+          <label>工作目錄<input name="cwd" list="agents-cwds" placeholder="例如 ~/Projects/專案" pattern="~|~?/.*" aria-describedby="agents-cwd-hint agents-cwd-error" required maxlength="4096"></label><small id="agents-cwd-hint">須在代理主機的家目錄（~）之內</small><small id="agents-cwd-error" role="status" hidden>請填 ~，或以 ~/ 或 / 開頭的路徑。</small><datalist id="agents-cwds"></datalist>
+          <label>權限<select name="mode"><option value="auto" selected>自動模式</option><option value="edits">自動接受檔案編輯</option><option value="ask">每次都問</option><option value="plan">只規劃不修改</option></select></label>
+          <label for="agents-first-text">第一則訊息</label><div id="agents-first-images"></div>
+          <div class="agent-compose" id="agents-first-input"><textarea id="agents-first-text" rows="1" name="text" maxlength="32000"></textarea></div>
+          <small>開始前會用通行密鑰確認身分</small>
+          <button class="button primary">開始聊天</button><button class="button" type="button" id="agents-cancel">取消</button>
+          <div class="problem" tabindex="-1" hidden></div>
+        </form></dialog>
+        <dialog id="agents-menu" aria-labelledby="agents-menu-title"><h2 id="agents-menu-title">更多</h2><div id="agents-options"></div><button class="button" id="agents-close">關閉</button><div class="problem" tabindex="-1" hidden></div></dialog>
+      </section>
+      <section id="team" data-view hidden class="module-page">
+        <header class="ledger-header"><div><a class="back-link" href="#work" aria-label="返回工作"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 tabindex="-1">團隊進度</h1></div></header>
+        <p id="team-state" role="status">正在讀取團隊進度…</p>
+        <div id="team-work" hidden>
+          <button class="button primary" id="team-new">＋ 新增團隊</button>
+          <div id="team-feedback" class="ledger-feedback" role="status" hidden><span></span><button class="button" id="team-undo">復原</button></div>
+          <div class="team-layout"><div id="team-board"></div><div id="team-history"></div></div>
+          <dialog id="team-dialog" aria-labelledby="team-heading"><form id="team-form">
+            <h2 id="team-heading"></h2><div id="team-fields"></div><div id="team-controls"></div><div class="problem" tabindex="-1" hidden></div>
+          </form></dialog>
+        </div>
+      </section>
+      <section id="music" data-view hidden class="module-page">
+        <header class="ledger-header"><div><a class="back-link" href="#life" aria-label="返回生活"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 tabindex="-1">音樂</h1></div></header>
+        <p id="music-state" role="status">正在讀取音樂…</p>
+        <div id="music-work" hidden>
+          <div class="ledger-feedback" id="music-feedback" role="status" hidden><span></span><button class="button" id="music-undo">復原</button></div>
+          <nav aria-label="音樂頁面" id="music-nav"></nav>
+          <form id="music-editor" hidden></form>
+          <div id="music-search-wrap" hidden><label>搜尋曲庫<input type="search" id="music-search" maxlength="200" placeholder="曲名、歌手、專輯或標籤"></label></div>
+          <div id="music-content"></div>
+        </div>
+      </section>
+      <section id="video" data-view hidden class="module-page">
+        <header class="ledger-header"><div><a class="back-link" href="#life" aria-label="返回生活"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 tabindex="-1">影片</h1></div></header>
+        <p id="video-state" role="status">正在讀取影片…</p>
+        <div id="video-work" hidden>
+          <div class="ledger-feedback" id="video-feedback" role="status" hidden><span></span><button class="button" id="video-undo">復原</button></div>
+          <nav aria-label="影片頁面" id="video-nav"></nav>
+          <dialog id="video-sheet" aria-labelledby="video-heading"><h2 id="video-heading"></h2>
+            <div class="problem" tabindex="-1" hidden></div><form id="video-editor"></form>
+          </dialog>
+          <div id="video-search-wrap" hidden><label>搜尋影片<input type="search" id="video-search" maxlength="200" placeholder="標題、頻道或標籤"></label>
+            <div class="video-tools"><label>頻道<select id="video-channel"></select></label><label>標籤<select id="video-tag"></select></label></div>
+          </div>
+          <div id="video-content"></div>
+        </div>
+      </section>
+      <section id="bible" data-view hidden class="module-page">
+        <header class="ledger-header"><div><a class="back-link" href="#life" aria-label="返回生活"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 tabindex="-1">聖經筆記</h1></div></header>
+        <p id="bible-state" aria-busy="true" role="status">正在讀取經文…</p>
+        <div id="bible-work" hidden>
+          <div class="reader-header">
+            <a class="reader-back back-link" href="#life" aria-label="返回生活"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a>
+            <details id="bible-chooser"><summary id="bible-passage"><span class="passage-label"><span id="bible-day"></span><span id="bible-label">閱讀日期</span></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="bible-tools"><label>閱讀日期 <input type="date" id="bible-date"></label><button class="button" id="bible-today">今天</button></div></details>
+            <span class="version">和合本</span><button id="bible-more" aria-label="更多設定" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h.01M12 12h.01M20 12h.01"/></svg></button>
+          </div>
+          <div id="bible-chapters"></div>
+          <div class="bible-tools day-nav"><button id="bible-prev" aria-label="前一天"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>前一天</span></button>
+            <button id="bible-next" aria-label="後一天"><span>後一天</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+          <p class="meta">經文：和合本，資料取自信望愛聖經網站 bible.fhl.net</p>
+          <form id="bible-editor">
+            <h2>筆記</h2>
+            <h3 class="bible-note-title">選金句</h3>
+            <p id="bible-quote"></p>
+            <label><strong class="bible-note-title">寫感受</strong><small>（用一兩行寫下感受或疑問）</small><textarea id="bible-feeling" rows="2" maxlength="4000"></textarea></label>
+            <label><strong class="bible-note-title">定優先</strong><small>（今天最重要的一件事）</small><textarea id="bible-priority" rows="2" maxlength="4000"></textarea></label>
+            <label><strong class="bible-note-title">思指教</strong><small>（記下一個提醒，晚上也可以補寫）</small><textarea id="bible-lesson" rows="2" maxlength="4000"></textarea></label>
+            <div class="bible-tools"><button class="button primary">儲存筆記</button><span id="bible-calendar-day" role="status"></span><button type="button" class="button" id="bible-clear">清除筆記</button><button type="button" class="button" id="bible-reload" hidden>重新載入當日筆記</button></div>
+          </form>
+          <div class="ledger-feedback" id="bible-feedback" role="status" hidden><span></span><button class="button" id="bible-undo">復原</button></div>
+          <dialog id="bible-settings" class="reader-sheet" aria-labelledby="bible-settings-title">
+            <header class="bible-tools settings-header"><h2 id="bible-settings-title">更多設定</h2><button class="sheet-close" id="bible-settings-close" aria-label="關閉設定"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+            <button type="button" class="button" id="bible-write">寫筆記</button>
+            <section>
+              <h3>閱讀設定</h3>
+              <div class="bible-tools"><span>文字大小</span><button class="button" id="bible-smaller" aria-label="縮小字級">A−</button><output id="bible-size"></output><button class="button" id="bible-larger" aria-label="放大字級">A+</button></div>
+              <fieldset id="bible-spacing"><legend>行距</legend>
+                <div class="spacing-options">
+                  <label><input type="radio" name="bible-spacing" id="bible-leading-18" value="1.8"><span>緊密 1.8</span></label>
+                  <label><input type="radio" name="bible-spacing" id="bible-leading-20" value="2.0" checked><span>標準 2.0</span></label>
+                  <label><input type="radio" name="bible-spacing" id="bible-leading-24" value="2.4"><span>寬鬆 2.4</span></label>
+                </div>
+              </fieldset>
+            </section>
+            <section><h3>讀經進度</h3><p id="bible-progress"></p></section>
+            <section>
+              <h3>每日提醒 06:30</h3>
+              <p id="bible-push-state" role="status">正在讀取…</p>
+              <div class="bible-tools"><button class="button" id="bible-enable" hidden>開啟提醒</button><button class="button" id="bible-test" hidden>傳送測試</button><button class="button" id="bible-disable" hidden>關閉此裝置提醒</button></div>
+              <p class="settings-hint" id="bible-push-hint" role="status"></p>
+            </section>
+            <section>
+              <h3>Google 日曆同步</h3>
+              <p id="bible-calendar-state" role="status">正在讀取…</p>
+              <div class="bible-tools"><button class="button" id="bible-calendar-enable" hidden>開啟同步</button><button class="button" id="bible-calendar-retry" hidden>重試</button></div>
+              <p class="settings-hint" id="bible-calendar-hint" role="status"></p>
+            </section>
+            <section><h3>匯出</h3><button class="button" id="bible-export">匯出本期 Markdown</button></section>
+          </dialog>
+          <span role="status" id="bible-copy-state"></span>
+          <aside class="reader-sheet" id="bible-sheet" aria-labelledby="bible-selection" hidden>
+            <div class="bible-tools"><strong id="bible-selection"></strong><button class="button" id="bible-close" aria-label="清除選取"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+            <div id="bible-actions">
+              <div class="bible-tools" id="bible-colors">
+                <button class="button" id="bible-color-yellow" data-color="yellow" title="黃色標記" aria-label="黃色標記"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
+                <button class="button" id="bible-color-green" data-color="green" title="綠色標記" aria-label="綠色標記"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
+                <button class="button" id="bible-color-blue" data-color="blue" title="藍色標記" aria-label="藍色標記"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
+                <button class="button" id="bible-color-pink" data-color="pink" title="粉紅色標記" aria-label="粉紅色標記"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
+                <button class="button" id="bible-color-orange" data-color="orange" title="橙色標記" aria-label="橙色標記"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
+                <button class="button" id="bible-color-purple" data-color="purple" title="紫色標記" aria-label="紫色標記"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
+                <button class="button" id="bible-unmark">移除標記</button></div>
+              <div class="bible-tools"><button class="button" id="bible-copy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v13H8zM16 8V3H3v13h5"/></svg>複製</button><button class="button" id="bible-share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 4a2 2 0 1 0 4 0 2 2 0 1 0-4 0ZM2 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0Zm16 8a2 2 0 1 0 4 0 2 2 0 1 0-4 0ZM6 11l12-6M6 13l12 6"/></svg>分享</button><button class="button" id="bible-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3H5v18h14v-7M3 7h4m-4 5h4m-4 5h4m5-4 1-4 6-6 3 3-6 6z"/></svg>筆記</button><button class="button" id="bible-star"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z"/></svg>設為金句</button></div>
+            </div>
+            <form id="bible-annotation" hidden><label>經文筆記<textarea id="bible-note-text" maxlength="4000" rows="3"></textarea></label>
+              <button class="button">儲存經文筆記</button><button type="button" class="button" id="bible-cancel">取消</button></form>
+          </aside>
+        </div>
+      </section>
+      <section id="notes" data-view hidden class="module-page">
+        <header class="ledger-header">
+          <div><a class="back-link" href="#data" aria-label="返回學習"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 tabindex="-1">筆記</h1></div>
+        </header>
+        <p id="notes-state" role="status">正在讀取筆記…</p>
+        <div id="notes-work" hidden>
+          <div class="ledger-feedback" id="notes-feedback" role="status" hidden><span></span><button class="button" id="notes-undo">復原</button></div>
+          <div class="notes-layout">
+            <div id="notes-library">
+              <div class="notes-tools"><button class="button primary" id="notes-new">＋ 新增筆記</button><button class="button" id="notes-export">匯出 Markdown</button></div>
+              <label>搜尋筆記<input id="notes-search" type="search" maxlength="160" placeholder="標題、內文或標籤"></label>
+              <p id="notes-empty"></p><ul id="notes-list"></ul>
+            </div>
+            <form id="notes-editor" hidden>
+              <label>標題<input id="notes-title" required maxlength="160"></label>
+              <label>內文<textarea id="notes-body" rows="12" maxlength="24000"></textarea></label>
+              <label>標籤（以逗號分隔）<input id="notes-tags"></label>
+              <label><input type="checkbox" id="notes-pinned"> 置頂</label>
+              <div class="notes-tools"><button class="button primary">儲存</button><button type="button" class="button" id="notes-cancel">取消</button><button type="button" class="button" id="notes-delete">刪除</button></div>
+            </form>
+          </div>
+        </div>
+      </section>
+      <section id="ledger" data-view hidden>
+        <header class="ledger-header">
+          <div><a class="back-link" href="#life" aria-label="返回生活"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 tabindex="-1">記帳</h1></div>
+          <div id="ledger-nav" hidden>
+            <button id="ledger-prev" aria-label="上個月"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
+            <h2 id="ledger-month"></h2>
+            <button id="ledger-next" aria-label="下個月"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
+            <button type="button" id="ledger-import" aria-haspopup="dialog">匯入</button>
+          </div>
+        </header>
+        <p id="ledger-state">正在讀取花費…</p>
+        <p id="ledger-bank" class="bank-notice" hidden></p>
+        <div id="ledger-book" hidden>
+          <div class="ledger-hero">
+            <p class="meta">本月支出</p>
+            <p class="ledger-balance"><strong id="ledger-total"></strong></p>
+            <p class="meta" id="ledger-average"></p>
+            <p class="meta ledger-summary"><span>收入 <span id="ledger-income"></span></span><span>淨額 <span id="ledger-net"></span></span></p>
+          </div>
+          <svg id="ledger-chart" role="img" hidden>
+            <svg width="100%" height="80"><g></g><line class="average-rule" x1="0" x2="100%"/></svg>
+            <g aria-hidden="true" text-anchor="middle"><text y="100">1</text><text y="100">15</text><text y="100"></text></g>
+          </svg>
+          <div class="ledger-feedback" id="ledger-feedback" hidden><span></span><button class="button" id="ledger-undo">復原</button></div>
+          <div id="ledger-days"></div><p id="ledger-empty" hidden>這個月沒有交易。</p>
+          <button class="button primary" id="ledger-add" aria-haspopup="dialog">＋ 記一筆</button>
+        </div>
+        <dialog id="ledger-sheet" aria-labelledby="expense-title">
+          <form id="expense-form">
+            <h2 id="expense-title">記一筆</h2>
+            <fieldset>
+              <label for="expense-amount">金額</label>
+              <div class="expense-amount"><input id="expense-amount" name="amount" type="text" inputmode="decimal" placeholder="0" pattern="[0-9]+([.][0-9]{1,3})?" title="請輸入大於零的金額，最多三位小數。" autofocus required></div>
+              <label for="expense-label">項目</label><input id="expense-label" name="label" maxlength="60" required>
+              <label class="expense-date">日期<input name="day" type="date" required></label>
+              <label id="bank-kind" hidden>分類<select name="kind" disabled><option value="expense">支出</option><option value="income">收入</option><option value="transfer">轉帳</option></select></label>
+              <div class="expense-actions"><button type="button" class="button" id="expense-cancel">取消</button><button class="button primary" type="submit">儲存</button></div>
+              <button id="expense-delete" type="button" hidden>刪除</button>
+            </fieldset>
+          </form>
+          <p class="bank-notice" hidden></p>
+          <div id="expense-problem" class="panel problem" tabindex="-1" hidden></div>
+          <p class="sr-only" role="status"></p>
+        </dialog>
+        <dialog id="import-sheet" aria-labelledby="import-title">
+          <h2 id="import-title">匯入存款明細</h2>
+          <form id="import-form">
+            <label>銀行檔案<input id="import-file" type="file" accept=".xls,.xlsx" required></label>
+            <label id="import-password-row" hidden>開檔密碼<input id="import-password" type="password" autocomplete="off"></label>
+            <div id="import-preview"></div>
+            <div class="expense-actions"><button type="button" class="button" id="import-cancel">取消</button><button type="submit" class="button primary" id="import-submit">預覽</button></div>
+          </form>
+          <p class="bank-notice" hidden></p>
+          <div id="import-problem" class="panel problem" tabindex="-1" hidden></div>
+          <p class="sr-only" role="status"></p>
+        </dialog>
+      </section>
+      <section id="connections" class="hub" data-view hidden>
+        <header><h1 tabindex="-1">設定</h1></header>
+        <section class="panel hub-body phones" aria-labelledby="phones-title">
+          <h2 id="phones-title">手機</h2>
+          <ul id="passkeys" aria-label="已登錄的通行密鑰"></ul>
+          <button class="button" id="add-phone">加入手機</button>
+          <div id="pair-phone" hidden>
+            <div id="phone-qr"></div>
+            <p>用手機相機掃描，並在手機上建立通行密鑰。手機需能連到這個網站。</p>
+            <p id="phone-countdown" class="meta"></p>
+            <button class="button" id="cancel-phone">取消</button>
+          </div>
+          <p id="phone-status" role="status"></p>
+        </section>
+        <section class="panel hub-body" aria-labelledby="push-title">
+          <h2 id="push-title">推播裝置</h2><ul id="push-list"></ul><p id="push-empty">正在讀取裝置…</p>
+        </section>
+        <dl id="service-list" class="panel hub-body"></dl>
+        <section class="panel hub-body"><h2>飲食照片辨識</h2><p id="gemma-status"></p>
+          <form id="gemma-form"><label>Google AI Studio 金鑰<input id="gemma-key" type="password" autocomplete="off"></label>
+          <label>辨識模型<select id="gemma-model"><option>gemma-4-31b-it</option><option>gemma-4-26b-a4b-it</option></select></label>
+          <button class="button">儲存設定</button></form>
+          <button class="button" id="gemma-grant">申請照片辨識授權</button>
+        </section>
+        <section class="panel hub-body" aria-labelledby="ec-title">
+          <h2 id="ec-title">運動紀錄服務</h2><p id="ec-status" role="status">正在讀取…</p>
+          <form id="ec-form"><label>連線權杖 <input type="password" id="ec-token" required autocomplete="off"></label>
+            <div class="ec-actions">
+              <button class="button">儲存權杖</button>
+              <button class="button" type="button" id="ec-test">測試連線</button>
+              <button class="button" type="button" id="ec-disconnect">中斷連線</button>
+            </div>
+          </form>
+        </section>
+        <section class="panel hub-body" aria-labelledby="grants-title">
+          <h2 id="grants-title">自動執行授權</h2>
+          <button class="button" id="ec-grant" hidden>授權上傳運動打卡並分享到群組</button><ul id="grant-list"></ul>
+          <p id="grants-empty">正在讀取授權…</p>
+        </section>
+        <section class="panel hub-body"><h2>系統</h2>
+          <dl class="system-details">
+            <div><dt>目前版本</dt><dd id="version"></dd></div>
+            <div><dt>備份</dt><dd id="backup"></dd></div>
+            <div><dt>模組</dt><dd id="modules-total"></dd></div>
+          </dl>
+        </section>
+        <div class="tools"><a class="button" id="deployment-link" hidden href="/deploy">上線版本</a><a class="button" href="#activity">活動紀錄</a><button class="button" id="logout">登出</button></div>
+      </section>
+      <section id="activity" class="hub" data-view hidden><header><a class="back-link" href="#connections" aria-label="返回設定"><span class="back-prefix" aria-hidden="true">返回</span>設定</a><h1 tabindex="-1">活動紀錄</h1></header>
+        <ol class="panel hub-body" id="activity-list"></ol><p id="empty-activity" hidden>目前沒有活動紀錄。</p><button class="button" id="older" hidden>載入更早</button>
+      </section>
+    </div>
+  </main>
+  <div class="quick-dock" id="quick-dock" hidden></div>
+  <nav id="bottom-nav" class="bottom-nav" aria-label="底部導覽"></nav>
+  <p class="sr-only" id="announcer" role="status" aria-atomic="true"></p>
+  <template id="app-tile"><li><a class="app-tile" role="link" tabindex="0" draggable="false">
+    <span class="app-icon"><svg aria-hidden="true" focusable="false"></svg></span>
+    <span class="app-name"></span><small>尚未開放</small>
+  </a></li></template>
+  <template id="bank-notice"><span>銀行紀錄已鎖定</span><button class="button" type="button">解鎖銀行紀錄</button></template>
+  <template id="remove-entry"><button type="button" class="remove-entry" title="刪除"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 10v7m4-7v7"/></svg></button></template>
+  <template id="ledger-line"><li><button type="button" class="ledger-line" aria-haspopup="dialog">
+    <span><span class="entry-label"></span><time class="meta"></time></span><span class="figure"></span>
+  </button></li></template>
+  <template id="approval-template">
+    <li class="approval-row">
+      <div><strong class="approval-excerpt" data-field="name"></strong><p class="meta" data-field="actor"></p></div>
+      <p class="countdown" hidden></p>
+      <div class="actions"><button class="button primary" data-decision="approve">核可</button><button class="button" data-decision="reject">拒絕</button><button class="button" data-decision="cancel" hidden>取消</button></div>
+      <p class="approval-excerpt" data-field="preview" hidden></p>
+      <details><summary>查看內容</summary><dl class="payload">
+        <dt>動作摘要</dt><dd data-field="summary"></dd>
+        <dt>動作內容</dt><dd><pre data-field="input"></pre></dd>
+        <dt>核可摘要值</dt><dd data-field="payloadHash"></dd>
+      </dl></details>
+    </li>
+  </template>
+</body>
+</html>

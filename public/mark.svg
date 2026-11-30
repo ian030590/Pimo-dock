@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32 2 300 300" width="300" height="300" role="img" aria-label="Pimo">
+  <g fill="#69D8BD">
+    <path d="M4 120 H50 V277 A23 23 0 0 1 4 277 Z"/>
+    <path d="M230.531 96.506 A113 113 0 1 1 127.882 7.275 L125.092 47.178 A73 73 0 1 0 191.405 104.822 Z" stroke="#69D8BD" stroke-width="6" stroke-linejoin="round"/>
+  </g>
+  <path d="M147.337 10.357 A113 113 0 0 1 224.772 77.669 L187.684 92.654 A73 73 0 0 0 137.660 49.168 Z" fill="#FFBE98" stroke="#FFBE98" stroke-width="6" stroke-linejoin="round"/>
+</svg>

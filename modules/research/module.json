@@ -1,0 +1,79 @@
+{
+  "id": "research",
+  "name": "研究",
+  "group": "學習",
+  "version": "1.0.0",
+  "migrations": "./migrations",
+  "provides": {
+    "actions": [
+      {
+        "name": "research.topic.create",
+        "risk": "reversible"
+      },
+      {
+        "name": "research.topic.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "research.topic.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "research.source.add",
+        "risk": "reversible"
+      },
+      {
+        "name": "research.source.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "research.source.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "research.finding.add",
+        "risk": "reversible"
+      },
+      {
+        "name": "research.finding.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "research.finding.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "research.list",
+        "risk": "read"
+      },
+      {
+        "name": "research.detail",
+        "risk": "read"
+      },
+      {
+        "name": "research.export",
+        "risk": "read"
+      },
+      {
+        "name": "research.literature.add",
+        "risk": "reversible"
+      },
+      {
+        "name": "research.literature.remove",
+        "risk": "reversible"
+      },
+      {
+        "name": "research.note.add",
+        "risk": "reversible"
+      },
+      {
+        "name": "research.note.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "research.note.delete",
+        "risk": "reversible"
+      }
+    ]
+  }
+}

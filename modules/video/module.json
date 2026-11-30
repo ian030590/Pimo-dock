@@ -1,0 +1,75 @@
+{
+  "id": "video",
+  "name": "影片",
+  "group": "生活",
+  "version": "1.0.0",
+  "migrations": "./migrations",
+  "provides": {
+    "actions": [
+      {
+        "name": "video.create",
+        "risk": "reversible"
+      },
+      {
+        "name": "video.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "video.set-state",
+        "risk": "reversible"
+      },
+      {
+        "name": "video.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "video.log.add",
+        "risk": "reversible"
+      },
+      {
+        "name": "video.log.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "video.collection.create",
+        "risk": "reversible"
+      },
+      {
+        "name": "video.collection.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "video.collection.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "video.collection.add",
+        "risk": "reversible"
+      },
+      {
+        "name": "video.collection.remove",
+        "risk": "reversible"
+      },
+      {
+        "name": "video.collection.move",
+        "risk": "reversible"
+      },
+      {
+        "name": "video.search",
+        "risk": "read"
+      },
+      {
+        "name": "video.collection.detail",
+        "risk": "read"
+      },
+      {
+        "name": "video.home",
+        "risk": "read"
+      },
+      {
+        "name": "video.export",
+        "risk": "read"
+      }
+    ]
+  }
+}

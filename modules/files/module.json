@@ -1,0 +1,12 @@
+{
+  "id": "files", "name": "檔案", "group": "學習", "version": "1.0.0",
+  "migrations": "./migrations",
+  "provides": { "actions": [
+    { "name": "files.create", "risk": "reversible" },
+    { "name": "files.edit", "risk": "reversible" },
+    { "name": "files.toggle", "risk": "reversible" },
+    { "name": "files.delete", "risk": "reversible" },
+    { "name": "files.list", "risk": "read" },
+    { "name": "files.export", "risk": "read" }
+  ] }
+}

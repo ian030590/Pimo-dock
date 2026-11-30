@@ -1,0 +1,1 @@
+CREATE TABLE m_bible_reminders(day TEXT PRIMARY KEY, fired INTEGER NOT NULL) STRICT;

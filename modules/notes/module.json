@@ -1,0 +1,11 @@
+{
+  "id": "notes", "name": "筆記", "group": "學習", "version": "1.0.0",
+  "migrations": "./migrations",
+  "provides": { "actions": [
+    { "name": "notes.create", "risk": "reversible" },
+    { "name": "notes.edit", "risk": "reversible" },
+    { "name": "notes.delete", "risk": "reversible" },
+    { "name": "notes.list", "risk": "read" },
+    { "name": "notes.export", "risk": "read" }
+  ] }
+}

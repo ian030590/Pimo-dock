@@ -1,0 +1,71 @@
+{
+  "id": "agents",
+  "name": "Agents",
+  "group": "工作",
+  "version": "1.0.0",
+  "migrations": "./migrations",
+  "provides": {
+    "actions": [
+      {
+        "name": "agents.profile.create",
+        "risk": "reversible"
+      },
+      {
+        "name": "agents.profile.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "agents.profile.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "agents.job.create",
+        "risk": "reversible"
+      },
+      {
+        "name": "agents.job.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "agents.job.cancel",
+        "risk": "reversible"
+      },
+      {
+        "name": "agents.job.request-stop",
+        "risk": "reversible"
+      },
+      {
+        "name": "agents.job.retry",
+        "risk": "reversible"
+      },
+      {
+        "name": "agents.job.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "agents.job.claim",
+        "risk": "reversible"
+      },
+      {
+        "name": "agents.job.report",
+        "risk": "reversible"
+      },
+      {
+        "name": "agents.profiles",
+        "risk": "read"
+      },
+      {
+        "name": "agents.board",
+        "risk": "read"
+      },
+      {
+        "name": "agents.job.detail",
+        "risk": "read"
+      },
+      {
+        "name": "agents.export",
+        "risk": "read"
+      }
+    ]
+  }
+}

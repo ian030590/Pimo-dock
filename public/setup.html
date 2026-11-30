@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#121212">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pimo 通行密鑰</title>
+  <link rel="icon" type="image/svg+xml" href="/mark.svg">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/palette.css">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/setup.js" type="module"></script>
+</head>
+<body>
+  <main class="panel gate">
+    <p class="brand"><img src="/logo.svg" alt="Pimo"></p>
+    <h1>登入</h1>
+    <form id="login" method="post">
+      <button type="submit" class="button primary">使用通行密鑰登入</button>
+    </form>
+    <details>
+      <summary>登錄通行密鑰</summary>
+      <form id="enroll" method="post">
+        <label for="token">設定或新裝置權杖</label>
+        <input id="token" name="token" type="password" autocomplete="off" required>
+        <button type="submit" class="button">登錄</button>
+      </form>
+    </details>
+    <details>
+      <summary>使用復原碼</summary>
+      <form id="recover" method="post">
+        <label for="code">復原碼</label>
+        <input id="code" name="code" type="password" autocomplete="off" required>
+        <button type="submit" class="button">驗證復原碼</button>
+      </form>
+    </details>
+    <p id="status" role="status"></p>
+    <div class="problem" id="problem" hidden></div>
+    <a id="continue" href="/" hidden>前往首頁</a>
+    <section id="recovery-codes" hidden>
+      <h2>請保存這 10 組復原碼</h2>
+      <p>這些復原碼只會顯示一次，每組只能用一次。請把它們放在系統以外的安全位置。</p>
+      <ol id="codes"></ol>
+      <a href="/">前往首頁</a>
+    </section>
+  </main>
+</body>
+</html>

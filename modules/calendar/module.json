@@ -1,0 +1,12 @@
+{
+  "id": "calendar", "name": "日曆", "group": "生活", "version": "1.0.0",
+  "migrations": "./migrations",
+  "provides": { "actions": [
+    { "name": "calendar.create", "risk": "reversible" },
+    { "name": "calendar.edit", "risk": "reversible" },
+    { "name": "calendar.delete", "risk": "reversible" },
+    { "name": "calendar.range", "risk": "read" },
+    { "name": "calendar.agenda", "risk": "read" },
+    { "name": "calendar.export", "risk": "read" }
+  ] }
+}

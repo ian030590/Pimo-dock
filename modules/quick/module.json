@@ -1,0 +1,19 @@
+{
+  "id": "quick",
+  "name": "快速記錄",
+  "group": "今天",
+  "version": "1.0.0",
+  "migrations": "./migrations",
+  "provides": {
+    "actions": [
+      { "name": "quick.add", "risk": "reversible" },
+      { "name": "quick.reclassify", "risk": "reversible" },
+      { "name": "quick.set-done", "risk": "reversible" },
+      { "name": "quick.remove", "risk": "reversible" },
+      { "name": "quick.today", "risk": "read" },
+      { "name": "quick.month", "risk": "read" },
+      { "name": "quick.add-expense", "risk": "reversible" },
+      { "name": "quick.edit-expense", "risk": "reversible" }
+    ]
+  }
+}

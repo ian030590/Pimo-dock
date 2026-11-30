@@ -1,0 +1,35 @@
+:root {
+  color-scheme: dark;
+  --background: #121212;
+  --surface: #1c1c1c;
+  --surface-secondary: #262626;
+  --surface-active: #333333;
+  --text-primary: #e8e8e8;
+  --text-secondary: #b5b5b5;
+  --text-muted: #999999;
+  --border: #333333;
+  --border-strong: #737373;
+  --primary: #f5f5f5;
+  --primary-foreground: #171717;
+  --navigation-active: #ffffff;
+  --navigation-inactive: #999999;
+  --link: #a5bfda;
+  --focus: #93c5fd;
+  --approval-badge: #dc2626;
+  --stamp-red: #ff9187;
+  --stamp-ink: #341410;
+  --error: #fca5a5;
+  --overlay: rgb(0 0 0 / .5);
+  --highlight-yellow: #554718;
+  --highlight-orange: #603e22;
+  --highlight-green: #294c35;
+  --highlight-blue: #253f60;
+  --highlight-purple: #45355e;
+  --highlight-pink: #593443;
+  --page-padding: 16px;
+  --nav-height: calc(72px + env(safe-area-inset-bottom));
+  font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+}
+@media (min-width: 360px) { :root { --page-padding: 20px; } }
+@media (min-width: 480px) { :root { --page-padding: 24px; } }
+::selection { background: var(--primary); color: var(--primary-foreground); }

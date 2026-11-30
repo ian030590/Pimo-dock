@@ -1,0 +1,13 @@
+{
+  "id": "literature", "name": "文獻", "group": "學習", "version": "2.0.0",
+  "migrations": "./migrations",
+  "provides": { "actions": [
+    { "name": "literature.index", "risk": "read" },
+    { "name": "literature.list", "risk": "read" },
+    { "name": "literature.detail", "risk": "read" },
+    { "name": "literature.collections", "risk": "read" },
+    { "name": "literature.hasdeleted", "risk": "read" },
+    { "name": "literature.meta", "risk": "read" },
+    { "name": "literature.apply", "risk": "reversible" }
+  ] }
+}

@@ -1,0 +1,15 @@
+* text=auto
+*.sh text eol=lf
+*.service text eol=lf
+*.timer text eol=lf
+*.ts text eol=lf
+deploy/pm-* text eol=lf
+*.path text eol=lf
+*.yml text eol=lf
+*.cjs text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.md text eol=lf
+*.ps1 text eol=crlf

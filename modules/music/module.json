@@ -1,0 +1,83 @@
+{
+  "id": "music",
+  "name": "音樂",
+  "group": "生活",
+  "version": "1.0.0",
+  "migrations": "./migrations",
+  "provides": {
+    "actions": [
+      {
+        "name": "music.track.create",
+        "risk": "reversible"
+      },
+      {
+        "name": "music.track.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "music.want",
+        "risk": "reversible"
+      },
+      {
+        "name": "music.track.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "music.listen.add",
+        "risk": "reversible"
+      },
+      {
+        "name": "music.listen.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "music.playlist.create",
+        "risk": "reversible"
+      },
+      {
+        "name": "music.playlist.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "music.playlist.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "music.playlist.add",
+        "risk": "reversible"
+      },
+      {
+        "name": "music.playlist.remove",
+        "risk": "reversible"
+      },
+      {
+        "name": "music.playlist.move",
+        "risk": "reversible"
+      },
+      {
+        "name": "music.library",
+        "risk": "read"
+      },
+      {
+        "name": "music.playlist.detail",
+        "risk": "read"
+      },
+      {
+        "name": "music.home",
+        "risk": "read"
+      },
+      {
+        "name": "music.export.tracks",
+        "risk": "read"
+      },
+      {
+        "name": "music.export.listens",
+        "risk": "read"
+      },
+      {
+        "name": "music.export.playlist",
+        "risk": "read"
+      }
+    ]
+  }
+}

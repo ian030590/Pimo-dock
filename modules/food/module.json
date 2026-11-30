@@ -1,0 +1,95 @@
+{
+  "id": "food",
+  "name": "飲食",
+  "group": "生活",
+  "version": "1.0.0",
+  "migrations": "./migrations",
+  "provides": {
+    "actions": [
+      {
+        "name": "food.create",
+        "risk": "reversible"
+      },
+      {
+        "name": "food.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "food.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "food.meal.create",
+        "risk": "reversible"
+      },
+      {
+        "name": "food.meal.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "food.meal.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "food.item.add",
+        "risk": "reversible"
+      },
+      {
+        "name": "food.item.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "food.item.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "food.template.save",
+        "risk": "reversible"
+      },
+      {
+        "name": "food.template.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "food.template.add",
+        "risk": "reversible"
+      },
+      {
+        "name": "food.target",
+        "risk": "reversible"
+      },
+      {
+        "name": "food.day",
+        "risk": "read"
+      },
+      {
+        "name": "food.week",
+        "risk": "read"
+      },
+      {
+        "name": "food.search",
+        "risk": "read"
+      },
+      {
+        "name": "food.templates",
+        "risk": "read"
+      },
+      {
+        "name": "food.export",
+        "risk": "read"
+      },
+      {
+        "name": "food.recognize",
+        "risk": "high"
+      },
+      {
+        "name": "food.barcode",
+        "risk": "reversible"
+      },
+      {
+        "name": "food.trend",
+        "risk": "read"
+      }
+    ]
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "id": "todo",
+  "name": "專案待辦",
+  "group": "工作",
+  "version": "1.0.0",
+  "migrations": "./migrations",
+  "provides": {
+    "actions": [
+      {
+        "name": "todo.project.create",
+        "risk": "reversible"
+      },
+      {
+        "name": "todo.project.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "todo.project.archive",
+        "risk": "reversible"
+      },
+      {
+        "name": "todo.project.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "todo.task.create",
+        "risk": "reversible"
+      },
+      {
+        "name": "todo.task.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "todo.task.toggle",
+        "risk": "reversible"
+      },
+      {
+        "name": "todo.task.move",
+        "risk": "reversible"
+      },
+      {
+        "name": "todo.task.reorder",
+        "risk": "reversible"
+      },
+      {
+        "name": "todo.task.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "todo.overview",
+        "risk": "read"
+      },
+      {
+        "name": "todo.detail",
+        "risk": "read"
+      },
+      {
+        "name": "todo.export",
+        "risk": "read"
+      }
+    ]
+  }
+}

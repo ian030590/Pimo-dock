@@ -1,0 +1,4 @@
+{
+  "id": "exercise", "name": "運動", "group": "生活", "version": "2.0.0",
+  "migrations": "./migrations", "provides": { "actions": [] }
+}

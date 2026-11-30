@@ -1,0 +1,30 @@
+name: pimo-dock
+services:
+  pimo:
+    build: .
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 30s
+    ports:
+      - "127.0.0.1:${PM_PUBLISH_PORT:-3000}:3000"
+    environment:
+      PM_ORIGIN: "${PM_ORIGIN:-http://localhost:${PM_PUBLISH_PORT:-3000}}"
+      PM_BIBLE_DATA_DIR: "${PM_BIBLE_DATA_DIR:-/bible}"
+      PM_RP_ID: "${PM_RP_ID:-}"
+      PM_EXERCISE_ORIGIN: "${PM_EXERCISE_ORIGIN:-}"
+      PM_BIBLE_CALENDAR_ID: "${PM_BIBLE_CALENDAR_ID:-}"
+      PM_APPROVAL_DELAY_MS: "${PM_APPROVAL_DELAY_MS:-}"
+      PM_PUSH_HOSTS: "${PM_PUSH_HOSTS:-}"
+      PM_DEPLOY_DIR: "${PM_DEPLOY_DIR:-}"
+      PM_MODULES_DIR: "${PM_MODULES_DIR:-}"
+    volumes:
+      - data:/data
+      - keys:/keys
+volumes:
+  data:
+  keys:

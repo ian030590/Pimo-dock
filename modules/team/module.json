@@ -1,0 +1,67 @@
+{
+  "id": "team",
+  "name": "團隊進度",
+  "group": "工作",
+  "version": "1.0.0",
+  "migrations": "./migrations",
+  "provides": {
+    "actions": [
+      {
+        "name": "team.create",
+        "risk": "reversible"
+      },
+      {
+        "name": "team.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "team.archive",
+        "risk": "reversible"
+      },
+      {
+        "name": "team.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "team.workstream.create",
+        "risk": "reversible"
+      },
+      {
+        "name": "team.workstream.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "team.workstream.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "team.update.post",
+        "risk": "reversible"
+      },
+      {
+        "name": "team.update.edit",
+        "risk": "reversible"
+      },
+      {
+        "name": "team.update.delete",
+        "risk": "reversible"
+      },
+      {
+        "name": "team.overview",
+        "risk": "read"
+      },
+      {
+        "name": "team.detail",
+        "risk": "read"
+      },
+      {
+        "name": "team.history",
+        "risk": "read"
+      },
+      {
+        "name": "team.export",
+        "risk": "read"
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "bible", "name": "聖經筆記", "group": "生活", "version": "1.0.0",
+  "migrations": "./migrations",
+  "uses": ["system.push.send"],
+  "schedules": [{ "action": "bible.remind", "at": "06:30", "zone": "Asia/Taipei", "maxLateMinutes": 120 }],
+  "provides": { "actions": [
+    { "name": "bible.remind", "risk": "reversible" },
+    { "name": "bible.day", "risk": "read" },
+    { "name": "bible.progress", "risk": "read" },
+    { "name": "bible.export", "risk": "read" },
+    { "name": "bible.start", "risk": "reversible" },
+    { "name": "bible.save", "risk": "reversible" },
+    { "name": "bible.mark", "risk": "reversible" },
+    { "name": "bible.note", "risk": "reversible" },
+    { "name": "bible.clear", "risk": "reversible" }
+  ] }
+}

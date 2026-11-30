@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#121212">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pimo 上線版本</title>
+  <link rel="icon" type="image/svg+xml" href="/mark.svg">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/palette.css">
+  <link rel="stylesheet" href="/deploy.css">
+  <script src="/deploy.js" type="module"></script>
+</head>
+<body>
+  <main>
+    <a href="/#connections">返回設定</a>
+    <h1>上線版本</h1>
+    <p id="signin" hidden>請先<a href="/setup">使用通行密鑰登入</a>，再回來核可。</p>
+    <p id="version"></p>
+    <p id="status" role="status"></p>
+    <section id="delivery" hidden>
+      <h2>待核可與排程</h2>
+      <ul id="waiting"></ul>
+      <h2>最近上線結果</h2>
+      <ul id="results"></ul>
+    </section>
+  </main>
+</body>
+</html>
