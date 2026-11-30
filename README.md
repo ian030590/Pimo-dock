@@ -22,6 +22,7 @@ Pimo 是供一人使用的自架工作台，可記帳、記錄飲食、管理待
   - [代理主機](#代理主機)
   - [讀經資料](#讀經資料)
 - [開發模組](#開發模組)
+- [授權條款](#授權條款)
 
 ## 快速開始
 
@@ -250,3 +251,7 @@ services:
 在 modules 建立小寫識別名稱的目錄，以 module.json 宣告名稱、版本、群組與動作。index.ts 匯出 actions，各動作提供輸入驗證、風險等級、說明與執行函式。可復原的動作須提供 undo。資料表以 m_模組名_ 為前綴，依序在 migrations 放入 SQL。可參考 modules/notes。外部 API 連接器可用 connector.json 宣告允許的主機與操作。
 
 使用 Node 26.13.1 執行 `npm ci --ignore-scripts`、`npm run typecheck` 與 `npm test`。完整測試需 openssl、restic 與本機 socket 權限。
+
+## 授權條款
+
+本專案採用 [MIT 授權](LICENSE)。`vendor/` 與 `public/vendor/` 內的第三方套件依各自的授權條款。
