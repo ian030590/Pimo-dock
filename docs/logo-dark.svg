@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 20 966 312" width="966" height="312" role="img" aria-label="Pimo">
+  <g transform="translate(32 24)" fill="#69D8BD">
+    <path d="M4 120 H50 V277 A23 23 0 0 1 4 277 Z"/>
+    <path d="M230.531 96.506 A113 113 0 1 1 127.882 7.275 L125.092 47.178 A73 73 0 1 0 191.405 104.822 Z" stroke="#69D8BD" stroke-width="6" stroke-linejoin="round"/>
+  </g>
+  <path transform="translate(32 24)" d="M147.337 10.357 A113 113 0 0 1 224.772 77.669 L187.684 92.654 A73 73 0 0 0 137.660 49.168 Z" fill="#FFBE98" stroke="#FFBE98" stroke-width="6" stroke-linejoin="round"/>
+  <g transform="translate(316 55)" fill="#F2F7F5">
+    <path fill-rule="evenodd" d="M23 42 C10.3 42 0 52.3 0 65 V231 C0 243.7 10.3 254 23 254 S46 243.7 46 231 V187 C59 197 75 202 92 202 C136.2 202 172 166.2 172 122 S136.2 42 92 42 C73 42 57 48 44 60 C41 49 33 42 23 42 Z M132 122 A40 40 0 1 1 52 122 A40 40 0 1 1 132 122 Z"/>
+    <path d="M238 8 A24 24 0 1 1 190 8 A24 24 0 1 1 238 8 Z M214 44 A24 24 0 0 1 238 68 V176 A24 24 0 0 1 190 176 V68 A24 24 0 0 1 214 44 Z"/>
+    <path transform="translate(258 0)" d="M23 67 V177 M23 103 C23 80 43 65 67.5 65 S112 80 112 103 V177 M112 103 C112 80 132 65 156.5 65 S201 80 201 103 V177" fill="none" stroke="#F2F7F5" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+    <path fill-rule="evenodd" d="M666 122 A82 82 0 1 1 502 122 A82 82 0 1 1 666 122 Z M623 122 A39 39 0 1 1 545 122 A39 39 0 1 1 623 122 Z"/>
+  </g>
+</svg>
