@@ -40,7 +40,6 @@ const manifestSchema = z.strictObject({
   operations: z.record(operationId, operation),
   errors: z.record(z.string().regex(/^[45]\d\d$/), z.enum(connectorErrors)).default({})
 });
-type Manifest = z.infer<typeof manifestSchema>;
 type Operation = z.infer<typeof operation>;
 
 const pathParams = z.record(param, z.union([z.string().min(1).max(500), z.number().finite()]));

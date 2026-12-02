@@ -1,4 +1,4 @@
-import { node } from './problem.js';
+import { showUndoFeedback, node } from './problem.js';
 
 export function setup({ $, api, command, action, undoAction }) {
   const editor = $('notes-editor'), list = $('notes-list'), search = $('notes-search');
@@ -45,10 +45,7 @@ export function setup({ $, api, command, action, undoAction }) {
   }
   function feedback(message, id) {
     undoId = id;
-    $('notes-feedback').hidden = false;
-    $('notes-feedback').firstElementChild.textContent = message;
-    $('notes-undo').hidden = !id;
-    if (id) $('notes-undo').focus();
+    showUndoFeedback($('notes-feedback'), $('notes-undo'), message, id);
   }
   $('notes-new').onclick = () => open();
   $('notes-cancel').onclick = () => { if (canDiscard()) close(); };

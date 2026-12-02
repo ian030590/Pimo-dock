@@ -1,4 +1,4 @@
-import { node } from './problem.js';
+import { button, node } from './problem.js';
 
 const marks = { 順利:'○', 有風險:'△', 卡住:'■', 完成:'✓' };
 const target = row => ({ id:row.id, updated:row.updated });
@@ -7,12 +7,6 @@ export function setup({ $, api, command, action, undoAction }) {
   const fields = $('team-fields'), controls = $('team-controls');
   let selected, today, undoId, baseline, signature, focusHistory;
   const fetchRead = (name,input = {}) => api('/api/read/team.' + name + '?' + new URLSearchParams(input));
-  function button(label,click) {
-    const b = node('button',label,'button');
-    b.type = 'button';
-    b.onclick = click;
-    return b;
-  }
   const values = () => Object.fromEntries(new FormData(form));
   const discard = () => baseline === JSON.stringify(values()) || confirm('放棄目前編輯的內容？');
   dialog.oncancel = event => { if (!discard()) event.preventDefault(); };

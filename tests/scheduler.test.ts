@@ -152,3 +152,13 @@ test('calendar ticks continue while literature is pending and after a network fa
   await h.scheduler.tick();
   assert.equal(calendar.mock.callCount(),3);
 });
+
+test('late ticks after Taipei midnight reuse the previous occurrence key', async t => {
+  const h = await harness(t);
+  h.modules.schedules.set('sample', [{action:'sample.daily',at:'23:58',zone:'Asia/Taipei',maxLateMinutes:5}]);
+  t.mock.method(h.modules, 'enabled', () => true);
+  const submit = t.mock.method(h.gateway, 'submit', async () => ({}));
+  const scheduler = new Scheduler(h.modules, h.gateway);
+  for (const time of ['2026-12-31T23:58','2027-01-01T00:03','2027-01-01T00:04']) await scheduler.tick(new Date(time+':00+08:00'));
+  assert.deepEqual(submit.mock.calls.map(call=>call.arguments.slice(2)), Array(2).fill([{day:'2026-12-31'},'schedule/sample.daily/2026-12-31']));
+});

@@ -1,4 +1,4 @@
-import { node } from './problem.js';
+import { button, showUndoFeedback, node } from './problem.js';
 
 const kinds = ['Google Drive', 'Dropbox', 'pCloud', 'NAS', '本機', '其他'];
 const date = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei' });
@@ -29,10 +29,7 @@ export function setup({ $, api, command, action, undoAction, announce }) {
   }
   function feedback(message, id) {
     undoId = id;
-    el('feedback').hidden = false;
-    el('feedback').firstElementChild.textContent = message;
-    el('undo').hidden = !id;
-    if (id) el('undo').focus();
+    showUndoFeedback(el('feedback'), el('undo'), message, id);
   }
   function write(name, input, message) {
     command(async () => {

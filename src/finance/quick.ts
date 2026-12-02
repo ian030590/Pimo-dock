@@ -76,7 +76,7 @@ export function parseEntry(text: string): Pick<Entry, 'kind' | 'label' | 'amount
   if (!match) return todo;
   const prefix = normalized.slice(0, match.index);
   const label = prefix.trim();
-  if (!label || /\d$/.test(prefix) || /[.$,+−-]$/.test(label)) return todo;
+  if (!label || /(?:\d|\d[eE/])$/.test(prefix) || /[.$,+−-]$/.test(label)) return todo;
   if (!match[2] && /^(?:運動|跑步|晨跑|走路)$/.test(label)) return todo;
   const milli = thousandths(match[1].replaceAll(',', ''));
   if (milli === null) return todo;
@@ -100,7 +100,7 @@ function insert({ db, ledger, cashUnavailable }: Context, row: Entry) {
     VALUES (?,'cash',?,'out',?,?,?,'expense',?,?)`).run(row.id, row.day, row.amount_milli, row.label, row.text, row.id, row.created_at);
   else db.prepare('INSERT INTO m_quick_entries (id,kind,text,label,amount_milli,day,created_at,done_at) VALUES (?,?,?,?,?,?,?,?)')
     .run(row.id, row.kind, row.text, row.label, row.amount_milli, row.day, row.created_at, row.done_at);
-  return { result: row, undo: row.id };
+  return { result: row, undo: row };
 }
 
 function deleteAdded(id: string, { db, ledger, cashUnavailable }: Context) {
@@ -115,6 +115,26 @@ function findEntry({ db, ledger, cashUnavailable }: Context, id: string) {
   if (!row && cashUnavailable) throw new AppError('action_disabled');
   return row;
 }
+function checkAfter(ctx: Context, after: Entry) {
+  const current = findEntry(ctx, after.id);
+  if (!current || (Object.keys(after) as (keyof Entry)[]).some(key => current[key] !== after[key])) {
+    throw new AppError('action_conflict');
+  }
+}
+
+function undoAdd(value: string | Entry, ctx: Context) {
+  if (typeof value === 'string') return deleteAdded(value, ctx);
+  checkAfter(ctx, value);
+  deleteAdded(value.id, ctx);
+}
+
+type EditUndo = Entry | { before: Entry; after: Entry };
+function beforeEdit(value: EditUndo, ctx: Context) {
+  if (!('after' in value)) return value;
+  checkAfter(ctx, value.after);
+  return value.before;
+}
+
 function updateEntry(ctx: Context, row: Entry) {
   const { db, ledger } = ctx;
   if (ctx.cashUnavailable && row.kind === 'expense') throw new AppError('action_disabled');
@@ -141,7 +161,7 @@ function edit(ctx: Context, id: string, update: (row: Entry) => Entry) {
   if (!previous) throw new AppError('not_found');
   const result = update(previous);
   updateEntry(ctx, result);
-  return { result, undo: previous };
+  return { result, undo: { before: previous, after: result } };
 }
 
 function adjacentMonth(month: string, offset: number) {
@@ -192,8 +212,10 @@ function expenseValues({ day, label, amount }: z.infer<typeof expense>) {
 function today({ db, ledger, cashUnavailable, bankLocked }: Context) {
   const day = taipei.format(Date.now());
   const start = Date.parse(day + 'T00:00:00+08:00');
-  const entries = db.prepare(`SELECT * FROM m_quick_entries WHERE
-    (kind='todo' AND (done_at IS NULL OR (done_at >= ? AND done_at < ?))) OR (kind IN ('food','expense') AND day=?)
+  const entries = db.prepare(`SELECT * FROM m_quick_entries WHERE rowid IN (
+    SELECT rowid FROM m_quick_entries WHERE kind='todo' AND done_at IS NULL
+    UNION ALL SELECT rowid FROM m_quick_entries WHERE kind='todo' AND done_at >= ? AND done_at < ?
+    UNION ALL SELECT rowid FROM m_quick_entries INDEXED BY m_quick_day WHERE day=? AND kind IN ('food','expense'))
     ORDER BY done_at IS NOT NULL, created_at, rowid`).all(start, start + 86_400_000, day) as Entry[];
   if (ledger) for (const row of db.prepare(`SELECT id,kind,account_id,CASE WHEN account_id='cash' THEN note ELSE label END AS text,
     label,amount_milli,day,created_at,NULL AS done_at FROM m_finance_transactions
@@ -229,8 +251,8 @@ const definitions = {
       if (entries.length === 1) return entries[0];
       return { result: entries.map(entry => entry.result), undo: entries.map(entry => entry.undo) };
     },
-    undo(ids: string | string[], ctx: Context) {
-      for (const id of Array.isArray(ids) ? ids : [ids]) deleteAdded(id, ctx);
+    undo(ids: Entry | string | (Entry | string)[], ctx: Context) {
+      for (const id of Array.isArray(ids) ? ids : [ids]) undoAdd(id, ctx);
     }
   },
   'quick.add-expense': {
@@ -238,7 +260,7 @@ const definitions = {
     run(input: z.infer<typeof expense>, ctx: Context) {
       return insert(ctx, { ...expenseValues(input), id: randomUUID(), kind: 'expense', created_at: Date.now(), done_at: null });
     },
-    undo: deleteAdded
+    undo: undoAdd
   },
   'quick.edit-expense': {
     risk: 'reversible', schema: editExpense, describe: () => '修改花費',
@@ -248,7 +270,7 @@ const definitions = {
         return { ...row, ...expenseValues(input) };
       });
     },
-    undo(row: Entry, ctx: Context) { updateEntry(ctx, row); }
+    undo(value: EditUndo, ctx: Context) { updateEntry(ctx, beforeEdit(value, ctx)); }
   },
   'quick.month': {
     risk: 'read', schema: monthInput, describe: () => '查看每月花費',
@@ -263,7 +285,8 @@ const definitions = {
         return { ...row, kind: input.kind, label, done_at: input.kind === 'todo' ? row.done_at : null };
       });
     },
-    undo(row: Entry, ctx: Context) {
+    undo(value: EditUndo, ctx: Context) {
+      const row = beforeEdit(value, ctx);
       const current = findEntry(ctx, row.id);
       if (current) updateEntry(ctx, { ...current, kind: row.kind, label: row.label, done_at: row.done_at });
     }
@@ -277,8 +300,9 @@ const definitions = {
         return { ...row, done_at: input.done ? row.done_at ?? Date.now() : null };
       });
     },
-    undo(row: Entry, { db }: Context) {
-      db.prepare("UPDATE m_quick_entries SET done_at=? WHERE id=? AND kind='todo'").run(row.done_at, row.id);
+    undo(value: EditUndo, ctx: Context) {
+      const row = beforeEdit(value, ctx);
+      ctx.db.prepare("UPDATE m_quick_entries SET done_at=? WHERE id=? AND kind='todo'").run(row.done_at, row.id);
     }
   },
   'quick.remove': {
@@ -289,7 +313,11 @@ const definitions = {
       deleteAdded(id, ctx);
       return { undo: row };
     },
-    undo(row: Entry, ctx: Context) { insert(ctx, row); }
+    undo(row: Entry, ctx: Context) {
+      if (ctx.db.prepare('SELECT 1 FROM m_quick_entries WHERE id=?').get(row.id) ||
+        (ctx.ledger && ctx.db.prepare('SELECT 1 FROM m_finance_transactions WHERE id=?').get(row.id))) throw new AppError('action_conflict');
+      insert(ctx, row);
+    }
   },
   'quick.today': {
     risk: 'read', schema: z.union([z.null(), z.strictObject({})]), describe: () => '查看今天的記錄',

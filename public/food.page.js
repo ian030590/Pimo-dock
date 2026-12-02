@@ -1,5 +1,5 @@
 import {mealJpeg,scanner} from './food-camera.page.js';
-import { node } from './problem.js';
+import { button, showUndoFeedback, node } from './problem.js';
 import { taipeiDay } from './audit.js';
 
 const nutrients = [['kcal10','熱量（kcal）',10],['proteinMg','蛋白質（g）',1000],['fatMg','脂肪（g）',1000],['carbsMg','碳水化合物（g）',1000]];
@@ -18,18 +18,9 @@ export function setup({ $, api, command, action, undoAction }) {
   const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   dialog.addEventListener('close',()=>{stopScan?.();stopScan=null;});
   const choices = new Map();
-  const button = (label,click) => {
-    const b = node('button',label,'button');
-    b.type = 'button';
-    b.onclick = click;
-    return b;
-  };
   function feedback(text,id) {
     undoId = id;
-    el('feedback').hidden = false;
-    el('feedback').firstElementChild.textContent = text;
-    el('undo').hidden = !id;
-    if (id) el('undo').focus();
+    showUndoFeedback(el('feedback'), el('undo'), text, id);
   }
   function save(name,input) {
     command(async () => {

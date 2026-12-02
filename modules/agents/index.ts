@@ -1,3 +1,4 @@
+import { transaction } from '../../src/db/index.ts';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { identifier } from '../../src/config.ts';
@@ -18,16 +19,11 @@ type Job = z.infer<typeof jobRow>;
 type Profile = z.infer<typeof profileRow>;
 const empty = z.strictObject({}).nullish();
 const conflict = (): never => { throw new AppError('action_conflict'); };
-function atomic<T>(db: Db, fn: () => T) {
-  db.exec('BEGIN IMMEDIATE');
-  try { const result = fn(); db.exec('COMMIT'); return result; }
-  catch (error) { db.exec('ROLLBACK'); throw error; }
-}
 function write<T>(schema: z.ZodType<T>, label: string, run: (input: T, db: Db) => { result: unknown; undo: unknown },
   undo: (data: unknown, db: Db) => void) {
   return { schema, risk: 'reversible', describe: () => label,
-    run: (input, { db }) => atomic(db, () => run(input, db)),
-    undo: (data, { db }) => atomic(db, () => undo(data, db)) } satisfies ModuleAction<T>;
+    run: (input, { db }) => transaction(db, () => run(input, db)),
+    undo: (data, { db }) => transaction(db, () => undo(data, db)) } satisfies ModuleAction<T>;
 }
 function read<T>(schema: z.ZodType<T>, label: string, fn: (db: Db, input: T) => unknown) {
   return { schema, risk: 'read', describe: () => label, run: (input, { db }) => ({ result: fn(db,input) }) } satisfies ModuleAction<T>;

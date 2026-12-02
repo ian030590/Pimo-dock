@@ -1,5 +1,5 @@
 {
-  "id": "literature", "name": "文獻", "group": "學習", "version": "2.0.0",
+  "id": "literature", "name": "文獻", "group": "學習", "version": "2.1.0",
   "migrations": "./migrations",
   "provides": { "actions": [
     { "name": "literature.index", "risk": "read" },

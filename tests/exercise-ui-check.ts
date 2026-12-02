@@ -1,8 +1,8 @@
+import { chrome, pageClient, pageSocket } from './fixtures/chromium.ts';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -12,17 +12,6 @@ import { enroll, harness } from './fixtures/harness.ts';
 
 const output = process.argv[2];
 assert.ok(output, 'Usage: node tests/exercise-ui-check.ts <screenshot-directory>');
-const chrome = join(homedir(), 'Library/Caches/ms-playwright/chromium-1223/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
-
-async function until(description: string, ready: () => Promise<unknown>) {
-  const end = Date.now() + 15000;
-  while (Date.now() < end) {
-    if (await ready()) return;
-    await delay(100);
-  }
-  assert.fail('Timed out waiting for ' + description);
-}
-
 test('exercise screens on phone and desktop', async t => {
   let browser: ReturnType<typeof spawn> | undefined;
   // An unreferenced deadline also catches handles left alive after the test has returned.
@@ -67,47 +56,12 @@ test('exercise screens on phone and desktop', async t => {
     let socket: WebSocket | undefined;
     try {
       await once(browser,'spawn');
-      const active = join(profile,'DevToolsActivePort');
-      await until('Chromium debugging port',async () => existsSync(active));
-      const port = readFileSync(active,'utf8').split('\n')[0];
-      const pages = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json() as {type:string;webSocketDebuggerUrl:string}[];
-      const ws = new WebSocket(pages.find(page => page.type === 'page')!.webSocketDebuggerUrl);
+      const ws = await pageSocket(profile);
       socket = ws;
-      await once(ws,'open');
-      let sequence = 0;
-      async function cdp(method: string, params: object = {}) {
-        const id = ++sequence;
-        const reply = new Promise<Record<string,any>>((accept,reject) => {
-          const timer = setTimeout(() => reject(Error('CDP timeout: ' + method)),10000);
-          function receive(event: MessageEvent) {
-            const data = JSON.parse(event.data);
-            if (data.id !== id) return;
-            clearTimeout(timer);
-            ws.removeEventListener('message',receive);
-            if (data.error) reject(Error(data.error.message));
-            else accept(data.result);
-          }
-          ws.addEventListener('message',receive);
-        });
-        ws.send(JSON.stringify({id,method,params}));
-        return reply;
-      }
-      async function evaluate(expression: string) {
-        const res = await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});
-        assert.equal(res.exceptionDetails,undefined,res.exceptionDetails?.exception?.description);
-        return res.result.value;
-      }
-      const click = (selector: string) => evaluate('document.querySelector(' + JSON.stringify(selector) + ').click()');
-      const wait = (expression: string) => until(expression,() => evaluate(expression));
+      const { cdp, evaluate, click, wait, screenshot } = await pageClient(ws, output);
       const resize = (width: number, height: number) => cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
       const origin = h.config.origin, [name,value] = headers.Cookie.split('=');
       await cdp('Network.setCookie',{name,value,url:origin,httpOnly:true});
-      async function screenshot(name: string) {
-        await delay(300);
-        assert.ok(await evaluate("document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth && document.documentElement.scrollWidth <= innerWidth"),name + ' overflows');
-        const shot = await cdp('Page.captureScreenshot',{format:'png'});
-        writeFileSync(join(output,name + '.png'),Buffer.from(shot.data,'base64'));
-      }
       const press=(label:string)=>evaluate("Array.from(document.querySelectorAll('#exercise button')).find(b=>b.textContent==="+JSON.stringify(label)+" && b.checkVisibility()).click()");
       for(const [width,height] of [[390,844],[1280,900]]){
         empty=false;

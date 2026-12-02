@@ -23,7 +23,9 @@
   </template>
   <header class="phone-shell"><span class="brand"><img src="/logo.svg" alt="Pimo"></span><button type="button" class="approval-bell" aria-label="待核可，沒有項目"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5Zm5 3a2 2 0 0 0 4 0"/></svg><span class="approval-badge" aria-hidden="true" hidden></span></button></header>
   <aside class="rail">
-    <div class="brand"><img src="/logo.svg" alt="Pimo"></div>
+    <div class="brand"><img src="/logo.svg" alt="Pimo">
+      <button id="rail-toggle" type="button" aria-controls="rail-nav" aria-expanded="true" aria-label="收合導覽"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 7-5 5 5 5m6-10-5 5 5 5"/></svg></button>
+    </div>
     <nav id="rail-nav" aria-label="主要導覽"><button type="button" class="approval-bell" aria-label="待核可，沒有項目"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5Zm5 3a2 2 0 0 0 4 0"/></svg><span class="approval-badge" aria-hidden="true" hidden></span></button></nav>
   </aside>
   <main id="main" tabindex="-1">
@@ -171,17 +173,20 @@
         </div>
       </section>
       <section id="literature" data-view hidden class="module-page">
-        <header class="ledger-header"><div><a class="back-link" href="#data" aria-label="返回學習"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 tabindex="-1">文獻</h1></div><button class="button primary" id="lit-sync">同步</button></header>
+        <header class="ledger-header"><div><a id="lit-back" class="back-link" href="#data" aria-label="返回學習"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 id="lit-title" tabindex="-1">文獻</h1></div><div class="lit-actions"><button class="button" id="lit-sync" aria-label="同步"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 0 1 14-4l2 3 M20 4v5h-5 M20 14a8 8 0 0 1-14 4l-2-3 M4 20v-5h5"/></svg></button><button class="button" id="lit-settings" disabled aria-label="連線設定"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3 1-1h4l1 3 3 1 3 1-1 4 1 3-2 3-3 0-2 4h-4l-2-3-3-1-2-3 1-3-1-3 3-2 3-1z M15 12a3 3 0 1 0-6 0 3 3 0 0 0 6 0"/></svg></button></div></header>
         <p id="lit-state" role="status">正在讀取文獻…</p>
-        <div id="lit-work" hidden>
-          <button class="button" id="lit-settings">連線設定</button>
-          <div class="research-layout">
-            <div><label>搜尋文獻<input type="search" id="lit-search"></label>
-              <label>分類<select id="lit-filter"></select></label>
-              <ul id="lit-list"></ul><p id="lit-empty"></p></div>
-            <article id="lit-detail"></article>
-          </div>
+        <div id="lit-work" data-screen="collections" hidden>
+          <div id="lit-tree" role="tree" aria-label="文獻分類"></div>
+          <div id="lit-tree-resize" class="lit-split"></div>
+          <section id="lit-items" aria-label="文獻項目">
+            <div class="lit-toolbar"><input type="search" id="lit-search" placeholder="搜尋文獻" aria-label="搜尋文獻"><button class="button" id="lit-choose" popovertarget="lit-choices" aria-label="選擇欄位"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3z M9 5v14m6-14v14"/></svg></button><fieldset popover id="lit-choices" aria-label="顯示欄位"></fieldset></div>
+            <div id="lit-order"><select id="lit-sort" aria-label="排序欄位"><option value="title">標題</option><option value="creator">建立者</option><option value="year">年份</option><option value="dateAdded">加入日期</option></select><button id="lit-direction" class="button" aria-label="切換排序方向">↑</button></div>
+            <div class="lit-scroll"><table aria-label="文獻項目"><colgroup id="lit-colgroup"></colgroup><thead><tr id="lit-columns"></tr></thead><tbody id="lit-list"></tbody></table><p id="lit-empty"></p></div>
+          </section>
+          <div id="lit-detail-resize" class="lit-split"></div>
+          <article id="lit-detail"></article>
         </div>
+        <template id="lit-icons"><svg data-type="journalArticle" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M7 8h10 M7 12h4v5H7z M14 12h3m-3 4h3"/></svg><svg data-type="book" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H6q-3-2 0-4h13 M8 4v12"/></svg><svg data-type="bookSection" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14"/></svg><svg data-type="thesis" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5z M6 12v5q6 5 12 0v-5"/></svg><svg data-type="conferencePaper" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3z M12 16v3m-4 2 4-2 4 2 M7 9h10"/></svg><svg data-type="report" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z M8 16v-3m4 3V8m4 8v-6"/></svg><svg data-type="webpage" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z M3 9h18 M6 6.5h1"/></svg><svg data-type="document" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v6h5 M8 13h8"/></svg><svg data-type="file" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 13 6-6q4-3 5 1 0 1-1 2l-8 8q-6 5-7-2 0-2 2-4l8-8"/></svg><svg data-type="pdf" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5z M14 3v6h5 M7 17q6-9 4-6-1 5 5 5-6-1-9 1"/></svg></template>
         <dialog id="lit-dialog" aria-labelledby="lit-heading"><form id="lit-form">
           <h2 id="lit-heading">文獻連線設定</h2>
           <fieldset><legend>Zotero</legend><p id="lit-zstate"></p>
@@ -189,7 +194,7 @@
             <label>API 金鑰<input name="apiKey" type="password" pattern="[A-Za-z0-9]{24}" autocomplete="new-password"></label>
             <label><input name="clearZ" type="checkbox">解除 Zotero 連線</label></fieldset>
           <fieldset><legend>pCloud WebDAV</legend><p id="lit-wstate"></p>
-            <label>WebDAV 網址<input name="url" type="url" value="https://webdav.pcloud.com"></label>
+            <label>pCloud 地區<select name="region"><option value="us">美國</option><option value="eu">歐洲</option></select></label>
             <label>使用者名稱<input name="username" maxlength="254"></label>
             <label>密碼<input name="password" type="password" maxlength="512" autocomplete="new-password"></label>
             <label><input name="clearW" type="checkbox">解除 pCloud 連線</label></fieldset>

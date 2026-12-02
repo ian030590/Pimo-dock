@@ -250,3 +250,11 @@ test('coverage preserves topic and library totals at retrieval',async t=>{
     }
   }
 });
+
+test('quote verification counts normalized characters and accepts long matches',()=>{
+  for(const [quote,expected] of [['12345 6789',false],['𠀀'.repeat(5),false],['12345 67890',true],['甲'.repeat(201),true]] as const) {
+    const claim={text:'結果',basis:'literature',citations:[{passage:1,quote}]};
+    const draft=verify({title:'筆記',sections:[{heading:'發現',items:[claim]}]},[{...book,page:1,attachment:null,text:quote}]);
+    assert.equal(draft.sections[0].items[0].citations[0].verified,expected);
+  }
+});

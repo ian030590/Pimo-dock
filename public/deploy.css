@@ -61,7 +61,7 @@ a {
 
 button {
   min-width: 44px;
-  transition: background-color 100ms;
+  transition: background-color 100ms, scale var(--press-time, 160ms) ease-out, filter var(--press-time, 160ms) ease-out;
   min-height: 48px;
   max-width: 100%;
   padding: 8px 16px;
@@ -81,7 +81,13 @@ button.primary {
 }
 
 button:enabled:hover { background: var(--background); }
-button.primary:enabled:hover { background: var(--text-primary); text-decoration: underline; }
+button.primary:enabled:hover { background: var(--text-primary); }
+
+button:enabled:not([aria-disabled="true"]):active {
+  --press-time: 60ms;
+  scale: var(--press-scale, .96);
+  filter: brightness(.85);
+}
 
 button:disabled {
   color: var(--text-secondary);
@@ -90,9 +96,4 @@ button:disabled {
   cursor: default;
 }
 
-:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
-}
-
-@media (prefers-reduced-motion: reduce) { button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { button { --press-scale: none; transition: none; } }

@@ -25,7 +25,7 @@ const menus = [
 function menuMessage(screen:string) { return menus.find(([pattern])=>pattern.test(screen))?.[1] }
 type Prompt = {chat:string, kind:string, event:string, input:any, socket?:Socket, keyed?:boolean}
 type Store = {chats:Record<string,Chat>, queue:{chat:string,items:Item[]}[], open:Record<string,string>,
-  receipts:Record<string,{ok:boolean,error?:string}>}
+  claims:Record<string,boolean>, receipts:Record<string,{ok:boolean,error?:string}>}
 function requireValue(condition: unknown, message: string): asserts condition {
   if (!condition) throw Error(message)
 }
@@ -50,12 +50,16 @@ export class Bridge {
     chmodSync(dir,0o700)
     const file=join(dir,'chats.json')
     this.data=existsSync(file) ? JSON.parse(readFileSync(file,'utf8')) :
-      {chats:{},queue:[],open:{},receipts:{}}
-    for (const [id,chat] of Object.entries(this.data.open)) this.closed(chat,id,'cancelled')
+      {chats:{},queue:[],open:{},receipts:{},claims:{}}
+    this.data.claims ??= {}
+    for (const [id,chat] of Object.entries(this.data.open)) {
+      if (id.startsWith('interrupted-')) this.prompts.set(id,{chat,kind:'attention',event:'interrupted',input:null})
+      else this.closed(chat,id,'cancelled')
+    }
   }
   save() {
     const file=join(this.dir,'chats.json')
-    writeFileSync(file+'.tmp',JSON.stringify(this.data),{mode:0o600})
+    writeFileSync(file+'.tmp',JSON.stringify(this.data),{mode:0o600,flush:true})
     renameSync(file+'.tmp',file)
   }
   emit(chat:string,...items:Item[]) {
@@ -279,9 +283,27 @@ export class Bridge {
     for (const cmd of await this.request('commands?wait=25')) {
       let ack=this.data.receipts[cmd.id]
       if (!ack) {
-        try { await this.command(cmd); ack={ok:true} }
-        catch (e) { ack={ok:false,error:e instanceof Error ? e.message : 'command failed'} }
+        if (this.data.claims[cmd.id]) {
+          const message='橋接程式曾中斷，這個指令可能已經執行。請先檢查終端畫面，再決定是否重新傳送。'
+          ack={ok:false,error:message}
+          const record=this.data.chats[cmd.chat]
+          if (record && !['ended','failed'].includes(record.state)) {
+            const id='interrupted-'+cmd.id
+            this.prompts.set(id,{chat:cmd.chat,kind:'attention',event:'interrupted',input:null})
+            this.data.open[id]=cmd.chat
+            this.data.queue.push({chat:cmd.chat,items:[{type:'prompt.open',prompt:{id,kind:'attention',data:{message}}}]})
+          }
+        } else {
+          if (['send','keys','interrupt','answer'].includes(cmd.type)) {
+            this.data.claims[cmd.id]=true
+            try { this.save() }
+            catch (error) { delete this.data.claims[cmd.id]; throw error }
+          }
+          try { await this.command(cmd); ack={ok:true} }
+          catch (e) { ack={ok:false,error:e instanceof Error ? e.message : 'command failed'} }
+        }
         this.data.receipts[cmd.id]=ack
+        delete this.data.claims[cmd.id]
         this.save()
       }
       await this.request('commands/'+encodeURIComponent(cmd.id)+'/ack',ack)

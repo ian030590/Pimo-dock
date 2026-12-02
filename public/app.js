@@ -70,6 +70,32 @@ function listRow(name) {
 }
 for (const service of services) $('service-list').append(listRow(service));
 for (const nav of [$('rail-nav'), $('bottom-nav')]) nav.prepend($('nav-items').content.cloneNode(true));
+for (const link of $('rail-nav').querySelectorAll('a')) link.title=link.textContent.trim();
+function rail(collapsed) {
+  document.body.classList.toggle('rail-collapsed',collapsed);
+  const toggle=$('rail-toggle');
+  toggle.title=collapsed?'展開導覽':'收合導覽';
+  toggle.setAttribute('aria-label',toggle.title);
+  toggle.setAttribute('aria-expanded',String(!collapsed));
+}
+let collapsed=false;
+try { collapsed=localStorage.getItem('pimo.rail.collapsed')==='true'; } catch {}
+rail(collapsed);
+const railToggle=$('rail-toggle');
+railToggle.onpointerdown=event=>{
+  if(!event.isPrimary || event.button!==0) return;
+  railToggle.classList.add('pointer-focus','pressed');
+  railToggle.setPointerCapture(event.pointerId);
+};
+railToggle.onpointerup=railToggle.onpointercancel=railToggle.onlostpointercapture=()=>{
+  railToggle.classList.remove('pressed');
+};
+railToggle.onkeydown=railToggle.onblur=()=>railToggle.classList.remove('pointer-focus');
+railToggle.onclick=()=>{
+  collapsed=!collapsed;
+  rail(collapsed);
+  try { localStorage.setItem('pimo.rail.collapsed',String(collapsed)); } catch {}
+};
 $('rail-nav').insertBefore($('rail-nav').querySelector('.approval-bell'), $('rail-nav').querySelector('[href="#connections"]'));
 for (const bell of document.querySelectorAll('.approval-bell')) bell.onclick = () => { location.hash = '#approvals'; };
 const updateModules = setupCatalog(announce);
@@ -163,6 +189,7 @@ function updateApprovals() {
   if (count === 0) void clearApprovals();
   for (const bell of document.querySelectorAll('.approval-bell')) {
     bell.setAttribute('aria-label', count ? '待核可，' + count + ' 項' : '待核可，沒有項目');
+    if (bell.closest('#rail-nav')) bell.title=bell.getAttribute('aria-label');
     const badge = bell.querySelector('.approval-badge');
     badge.hidden = !count;
     text(badge, count > 99 ? '99+' : String(count));
@@ -350,11 +377,12 @@ async function refresh(force = false, workoutFinished = false) {
       readQuick('/api/read/quick.today'), route === 'ledger' ? readLedger(readQuick, month) : null,
       route === 'connections' ? api('/api/read/system.grant.list') : null, route === 'connections' ? api('/api/push/devices') : null
     ]);
-    const homeFood = route==='today' && modules.some(m=>m.id==='food' && m.enabled)
-      ? await api('/api/read/food.day?date='+taipeiDay.format(now)) : null;
     const showExerciseTodos = route === 'today' || workoutFinished;
-    const exerciseTodos = showExerciseTodos && modules.some(m => m.id === 'exercise' && m.enabled)
-      ? await homeExercisePlan() : [];
+    const [homeFood, exerciseTodos] = await Promise.all([
+      route === 'today' && modules.some(m => m.id === 'food' && m.enabled)
+        ? api('/api/read/food.day?date='+taipeiDay.format(now)) : null,
+      showExerciseTodos && modules.some(m => m.id === 'exercise' && m.enabled) ? homeExercisePlan() : []
+    ]);
     const entry = moduleRoutes.find(app => app.id === route && app.page);
     if (entry) {
       if (!pages.has(entry.id)) {

@@ -20,6 +20,8 @@
   --stamp-ink: #341410;
   --error: #fca5a5;
   --overlay: rgb(0 0 0 / .5);
+  --lift-shadow: 0 6px 18px rgb(0 0 0 / .65), 0 1px 3px var(--overlay);
+  --lift-time: 120ms;
   --highlight-yellow: #554718;
   --highlight-orange: #603e22;
   --highlight-green: #294c35;
@@ -33,3 +35,21 @@
 @media (min-width: 360px) { :root { --page-padding: 20px; } }
 @media (min-width: 480px) { :root { --page-padding: 24px; } }
 ::selection { background: var(--primary); color: var(--primary-foreground); }
+
+:focus-visible:not(:where(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=submit],[type=button],[type=reset],[type=hidden]), textarea, select, [contenteditable]:not([contenteditable=false]))) {
+  outline:2px solid var(--focus); outline-offset:3px;
+}
+:is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=submit],[type=button],[type=reset],[type=hidden]), textarea, select, [contenteditable]:not([contenteditable=false])) {
+  scroll-margin:1rem;
+  transition:transform var(--lift-time) ease-out, box-shadow var(--lift-time) ease-out;
+}
+:is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=submit],[type=button],[type=reset],[type=hidden]), textarea, select, [contenteditable]:not([contenteditable=false])):focus {
+  outline:none;
+  transform:var(--entry-focus-transform, translateY(-2px) scale(1.015,1.01));
+  box-shadow:var(--lift-shadow);
+  border-color:transparent;
+  background-color:var(--surface-active);
+}
+@media (prefers-reduced-motion:reduce) {
+  :root { --entry-focus-transform:none; --lift-time:0ms }
+}

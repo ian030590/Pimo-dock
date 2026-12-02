@@ -1,5 +1,5 @@
 import { researchRag } from './research-rag.page.js';
-import { node } from './problem.js';
+import { button, showUndoFeedback, node } from './problem.js';
 
 const statuses = ['進行中', '暫停', '完成'];
 const marks = ['未評估', '可信', '存疑'];
@@ -10,12 +10,6 @@ export function setup({ $, api, command, action, undoAction, announce }) {
   const dialog = el('dialog'), form = el('form'), fields = el('fields'), detail = el('question');
   let topics = [], current, selected, baseline, submit, undo, focusDetail, initialized = false;
   const readTopic = (name, id) => api('/api/read/research.' + name + '?id=' + encodeURIComponent(id));
-  function button(label, fn) {
-    const b = node('button', label, 'button');
-    b.type = 'button';
-    b.onclick = fn;
-    return b;
-  }
   function rows() {
     const q = el('search').value.trim().toLowerCase(), status = el('status').value;
     const visible = topics.filter(t => (!status || t.status === status) &&
@@ -32,10 +26,7 @@ export function setup({ $, api, command, action, undoAction, announce }) {
   }
   function feedback(message, id, topicId) {
     undo = { id, topicId };
-    el('feedback').hidden = false;
-    el('feedback').firstElementChild.textContent = message;
-    el('undo').hidden = !id;
-    if (id) el('undo').focus();
+    showUndoFeedback(el('feedback'), el('undo'), message, id);
   }
   function write(name, input) {
     command(async () => {

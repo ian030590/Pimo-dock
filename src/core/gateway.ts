@@ -291,6 +291,7 @@ export class Gateway {
   }
 
   private expire() {
+    if (!this.store.db.prepare("SELECT 1 FROM actions WHERE state = 'pending' AND due <= ? LIMIT 1").get(Date.now())) return;
     transaction(this.store.db, () => {
       const rows = this.store.db.prepare("SELECT * FROM actions WHERE state = 'pending' AND due <= ?").all(Date.now()) as Row[];
       for (const row of rows) this.transition(row, 'expired', 'system');

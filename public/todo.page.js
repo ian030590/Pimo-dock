@@ -1,21 +1,12 @@
-import { node } from './problem.js';
+import { button, showUndoFeedback, node } from './problem.js';
 
 export function setup({ $, api, command, action, undoAction }) {
   const dialog = $('todo-dialog'), editor = $('todo-editor'), quick = $('todo-title');
   let selected, projects = [], detail, today, undoId, signature, baseline;
   const readOne = (name, id) => api('/api/read/todo.' + name + '?id=' + encodeURIComponent(id));
-  const button = (label, click) => {
-    const b = node('button', label, 'button');
-    b.type = 'button';
-    b.onclick = click;
-    return b;
-  };
   function feedback(label, id) {
     undoId = id;
-    $('todo-feedback').hidden = false;
-    $('todo-feedback').firstElementChild.textContent = label;
-    $('todo-undo').hidden = !id;
-    if (id) $('todo-undo').focus();
+    showUndoFeedback($('todo-feedback'), $('todo-undo'), label, id);
   }
   function write(name, input, label, after) {
     command(async () => {

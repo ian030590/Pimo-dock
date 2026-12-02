@@ -1,3 +1,4 @@
+import { transaction } from '../../src/db/index.ts';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AppError } from '../../src/core/errors.ts';
@@ -54,11 +55,6 @@ function detail(db: Db, team: Row<'teams'>, today: string) {
   }).sort((a,b) => priority[a.status] - priority[b.status] || Number(b.stale) - Number(a.stale));
   return { ...team, counts, workstreams };
 }
-function atomic<T>(db: Db, fn: () => T) {
-  db.exec('BEGIN IMMEDIATE');
-  try { const result = fn(); db.exec('COMMIT'); return result; }
-  catch (error) { db.exec('ROLLBACK'); throw error; }
-}
 const change = z.strictObject({ table: z.enum(['teams','workstreams','updates']), id: z.uuid(),
   before: z.unknown(), expected: version.nullable() });
 type Change = z.infer<typeof change>;
@@ -78,7 +74,7 @@ type Save = <T extends Table>(table: T, before: Row<T> | null, after: Row<T> | n
 function write<I>(schema: z.ZodType<I>, label: string, run: (i: I, db: Db, save: Save) => string) {
   return { schema, risk: 'reversible', describe: () => label,
     run(i,{ db }) {
-      return atomic(db, () => {
+      return transaction(db, () => {
         const undo: Change[] = [];
         const id = run(i,db,(table,before,after) => {
           const id = (after ?? before)!.id;
@@ -89,7 +85,7 @@ function write<I>(schema: z.ZodType<I>, label: string, run: (i: I, db: Db, save:
       });
     },
     undo(value,{ db }) {
-      atomic(db, () => {
+      transaction(db, () => {
         for (const {table,id,before,expected} of change.array().parse(value)) {
           if (expected !== null) get(db,table,id,expected);
           else if (db.prepare('SELECT id FROM m_team_' + table + ' WHERE id=?').get(id)) throw new AppError('action_conflict');

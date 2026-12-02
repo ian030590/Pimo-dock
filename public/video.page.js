@@ -1,4 +1,4 @@
-import { node } from './problem.js';
+import { button, editorField, showUndoFeedback, node } from './problem.js';
 
 export function setup({ $, api, command, action, undoAction }) {
   const editor = $('video-editor'), content = $('video-content'), search = $('video-search');
@@ -8,12 +8,6 @@ export function setup({ $, api, command, action, undoAction }) {
   let view, selectedVideo, selected, data, original, undoId;
   const target = row => ({ id: row.id, updated: row.updated });
   const values = () => Object.fromEntries(new FormData(editor));
-  const button = (label, click, primary = false) => {
-    const b = node('button', label, 'button' + (primary ? ' primary' : ''));
-    b.type = 'button';
-    b.onclick = click;
-    return b;
-  };
   function discard() {
     return !sheet.open || JSON.stringify(values()) === original || confirm('放棄目前編輯的內容？');
   }
@@ -21,10 +15,7 @@ export function setup({ $, api, command, action, undoAction }) {
 
   function feedback(message, id) {
     undoId = id;
-    $('video-feedback').hidden = false;
-    $('video-feedback').firstElementChild.textContent = message;
-    $('video-undo').hidden = !id;
-    if (id) $('video-undo').focus();
+    showUndoFeedback($('video-feedback'), $('video-undo'), message, id);
   }
   function save(name, input, message, fromEditor = false) {
     if (!fromEditor && !discard()) return;
@@ -55,17 +46,7 @@ export function setup({ $, api, command, action, undoAction }) {
     const label = isLog ? '記錄觀看' : (row ? '編輯' : '新增') + (isVideo ? '影片' : '收藏清單');
     $('video-heading').textContent = kind === 'state' ? '更新觀看狀態' : label;
     sheet.querySelector('.problem').hidden = true;
-    function field(name, title, type, value, max, required = false) {
-      const l = node('label', title), input = node(type === 'textarea' ? type : 'input');
-      if (type !== 'textarea') input.type = type;
-      input.name = name;
-      input.value = value ?? '';
-      input.required = required;
-      if (max) input.maxLength = max;
-      l.append(input);
-      editor.append(l);
-      return input;
-    }
+    const field = editorField.bind(null, editor);
     if (kind === 'state') {
       const label = node('label','觀看狀態'), select = node('select');
       select.name = 'state';

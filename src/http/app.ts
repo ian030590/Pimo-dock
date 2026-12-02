@@ -1,10 +1,12 @@
 import { jobInput, resultInput } from '../core/rag-schema.ts';
-import { connection as literatureConnection } from '../../modules/literature/client.ts';
+import { connection as literatureConnection, ConnectionProblem, MissingWebdav } from '../../modules/literature/client.ts';
 import { photoMeta } from '../core/food-photo.ts';
 import { models } from '../../modules/food/services.ts';
 import { workout } from '../../modules/exercise/index.ts';
-import { randomUUID } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
+import { createHash, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
+import { html } from 'hono/html';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -22,21 +24,35 @@ import type { Runtime } from '../core/runtime.ts';
 import { previewProblem, statementUpload, uploadPath } from '../finance/upload.ts';
 
 const setup = readFileSync(new URL('../../public/setup.html', import.meta.url), 'utf8');
-const setupScript = readFileSync(new URL('../../public/setup.js', import.meta.url), 'utf8');
 const deployPage = readFileSync(new URL('../../public/deploy.html', import.meta.url), 'utf8');
-const deployScript = readFileSync(new URL('../../public/deploy.js', import.meta.url), 'utf8');
-const deployStyle = readFileSync(new URL('../../public/deploy.css', import.meta.url), 'utf8');
 const home = readFileSync(new URL('../../public/app.html', import.meta.url), 'utf8');
-const logo = readFileSync(new URL('../../public/logo.svg', import.meta.url), 'utf8');
-const mark = readFileSync(new URL('../../public/mark.svg', import.meta.url), 'utf8');
-const manifest = readFileSync(new URL('../../public/manifest.webmanifest', import.meta.url), 'utf8');
-// PNGs of the P mark (mark.svg), rendered at 64% on #121212 for maskable and iOS home-screen icons, which reject SVG.
-const icons = [180, 192, 512].map(size => [`icon-${size}.png`, readFileSync(new URL(`../../public/icon-${size}.png`, import.meta.url))] as const);
 const pageScripts = readdirSync(new URL('../../public/', import.meta.url), { withFileTypes: true })
   .filter(file => file.isFile() && /^[a-z][a-z0-9-]*\.page\.js$/.test(file.name)).map(file => file.name);
-const assets = [...pageScripts, 'agents-chat.js', 'sw.js', 'app.js', 'apps.js', 'legacy.js', 'app.css', 'palette.css', 'audit.js', 'problem.js', 'qr.js'].map(name => ({
-  name, content: readFileSync(new URL('../../public/' + name, import.meta.url), 'utf8')
-}));
+const assetNames = [
+  ...pageScripts, 'agents-chat.js', 'sw.js', 'app.js', 'apps.js', 'legacy.js',
+  'app.css', 'palette.css', 'audit.js', 'problem.js', 'qr.js', 'setup.js', 'deploy.js', 'deploy.css',
+  'logo.svg', 'mark.svg', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
+  'vendor/zxing-library-0.21.3/index.min.js', 'vendor/zxing-library-0.21.3/LICENSE'
+];
+const mime: Record<string,string> = { js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8',
+  svg:'image/svg+xml', png:'image/png', webmanifest:'application/manifest+json' };
+const assets = assetNames.map(name => {
+  const content = readFileSync(new URL('../../public/' + name, import.meta.url));
+  return { name, type:mime[name.split('.').pop()!] ?? 'text/plain', content, gzip:name.endsWith('.png') ? null : gzipSync(content),
+    etag:'W/"' + createHash('sha256').update(content).digest('base64url') + '"' };
+});
+
+function acceptsGzip(header: string) {
+  let wildcard = false;
+  for (const token of header.toLowerCase().split(',')) {
+    const match = /^\s*(gzip|\*)\s*(?:;\s*q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$/.exec(token);
+    if (!match) continue;
+    const accepted = Number(match[2] ?? 1) > 0;
+    if (match[1] === 'gzip') return accepted;
+    wildcard = accepted;
+  }
+  return wildcard;
+}
 const csp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const submit = z.object({
   name: actionName,
@@ -184,19 +200,20 @@ export function createApp(runtime: Runtime) {
   };
 
   app.get('/', c => c.html(home));
-  app.get('/logo.svg', c => c.body(logo, 200, { 'Content-Type': 'image/svg+xml' }));
-  app.get('/mark.svg', c => c.body(mark, 200, { 'Content-Type': 'image/svg+xml' }));
-  app.get('/manifest.webmanifest', c => c.body(manifest, 200, { 'Content-Type': 'application/manifest+json' }));
-  for (const [name, icon] of icons) app.get('/' + name, c => c.body(icon, 200, { 'Content-Type': 'image/png' }));
-  for (const { name, content } of assets) {
-    app.get('/' + name, c => c.body(content, 200, { 'Content-Type': name.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' }));
-  }
+  for (const asset of assets) app.get('/' + asset.name, c => {
+    c.header('Cache-Control', asset.name.startsWith('vendor/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+    c.header('Vary', 'Accept-Encoding');
+    c.header('ETag', asset.etag);
+    const tags = c.req.header('If-None-Match')?.split(',').map(tag => tag.trim().replace(/^W\//, ''));
+    if (tags?.includes('*') || tags?.includes(asset.etag.slice(2))) return c.body(null, 304);
+    c.header('Content-Type', asset.type);
+    if (!asset.gzip || !acceptsGzip(c.req.header('Accept-Encoding') ?? '')) return c.body(asset.content);
+    c.header('Content-Encoding', 'gzip');
+    return c.body(asset.gzip);
+  });
   app.get('/healthz', c => c.json({ ok: true }));
   app.get('/setup', c => c.html(setup));
-  app.get('/setup.js', c => c.body(setupScript, 200, { 'Content-Type': 'text/javascript; charset=utf-8' }));
   if (config.deploymentDir) app.get('/deploy', c => c.html(deployPage));
-  app.get('/deploy.js', c => c.body(deployScript, 200, { 'Content-Type': 'text/javascript; charset=utf-8' }));
-  app.get('/deploy.css', c => c.body(deployStyle, 200, { 'Content-Type': 'text/css; charset=utf-8' }));
 
   app.post('/api/auth/setup/options', anonymousAuth, async c => {
     const body = await json(c, z.object({ token: authToken }));
@@ -316,10 +333,6 @@ export function createApp(runtime: Runtime) {
     session(c);
     await next();
   });
-  for (const [file,type] of [['index.min.js','text/javascript'],['LICENSE','text/plain']]) {
-    const path='/vendor/zxing-library-0.21.3/'+file;
-    app.get(path,c=>c.body(readFileSync(new URL('../../public'+path,import.meta.url),'utf8'),200,{'Content-Type':type}));
-  }
   app.get('/api/food/photo/:id',c=>{session(c);return c.body(runtime.food.photo(parse(idSchema,c.req.param('id'))),200,{'Content-Type':'image/jpeg'});});
   app.get('/api/food/connection',ownerAuth,c=>c.json(runtime.food.status()));
   app.post('/api/food/connection',ownerAuth,async c=>{
@@ -333,15 +346,10 @@ export function createApp(runtime: Runtime) {
   app.post('/api/literature/check',ownerAuth,c=>{runtime.literature.check(true); return c.json(runtime.literature.status());});
   app.post('/api/literature/sync',ownerAuth,async c=>c.json(await runtime.literature.sync()));
   app.get('/api/literature/file/:key',ownerAuth,async c=>{
-    try {
-      const file=await runtime.literature.file(c.req.param('key') ?? '');
-      const name=encodeURIComponent(file.name).replace(/['()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16));
-      return c.body(new Uint8Array(file.data),200,{'Content-Type':file.type,'Content-Security-Policy':"sandbox; default-src 'none'",
-        'Content-Disposition':"inline; filename*=UTF-8''"+name});
-    } catch(error) {
-      if(!(error instanceof AppError) || error.code!=='not_found') throw error;
-      return c.json({...errorBody('not_found',c.get('requestId')).body,what:'找不到這份附件，或全文不在 pCloud。'},404);
-    }
+    const file=await runtime.literature.file(c.req.param('key') ?? '');
+    const name=encodeURIComponent(file.name).replace(/['()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16));
+    return c.body(new Uint8Array(file.data),200,{'Content-Type':file.type,'Content-Security-Policy':"sandbox; default-src 'none'",
+      'Content-Disposition':"inline; filename*=UTF-8''"+name});
   });
   app.get('/api/exercise/connection',c=>{session(c);return c.json({connected:runtime.exercise.configured(),configured:!!runtime.exercise.grant,grant:runtime.exercise.grant,enabled:runtime.exercise.enabled()});});
   app.post('/api/exercise/connection',ownerAuth,async c=>{
@@ -452,6 +460,26 @@ export function createApp(runtime: Runtime) {
     const code = errorCode(error);
     if (code === 'internal') logFailure('request_failed', requestId);
     const { status, body } = errorBody(code, requestId);
+    if(error instanceof ConnectionProblem) return c.json({...body,what:'文獻連線設定未儲存。',fix:error.fix},status);
+    if (/^\/api\/literature\/file\/[^/]+$/.test(c.req.path)) {
+      let what:string=body.what, fix:string=body.fix;
+      if(error instanceof MissingWebdav) {
+        what='pCloud WebDAV 尚未設定。';
+        fix='請開啟文獻頁的連線設定，輸入 pCloud 帳號與密碼。';
+      } else if(code==='auth_expired') {
+        what='pCloud 拒絕登入。';
+        fix='請檢查 pCloud 電子郵件、密碼及地區。歐洲帳號使用 ewebdav.pcloud.com。啟用兩步驟驗證的帳號可能無法使用 WebDAV。';
+      } else if(code==='not_found') what='找不到這份附件，或全文不在 pCloud。';
+      const accept=c.req.header('Accept')?.toLowerCase()??'';
+      c.header('Vary','Accept');
+      if(accept.includes('text/html') && !accept.includes('application/json')) {
+        c.header('Content-Security-Policy',`sandbox; default-src 'none'; style-src 'nonce-${requestId}'; base-uri 'none'; frame-ancestors 'none'`);
+        return c.html(html`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>文獻附件</title><style nonce="${requestId}">html{color-scheme:dark;background:#121212;color:#e8e8e8;font:1rem/1.7 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}main{max-width:36rem;margin:12vh auto;padding:1rem}h1{font-size:1.25rem}small{color:#999999}</style>
+          <main><h1>${what}</h1><p>${fix}</p><small>查詢編號 ${requestId}</small></main></html>`,status);
+      }
+      return c.json({...body,what,fix},status);
+    }
     return c.json(body, status as ContentfulStatusCode);
   });
   return app;

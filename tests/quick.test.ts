@@ -19,7 +19,7 @@ test('quick parser preserves todo text and parses exact thousandths, grouped dig
     ['雞蛋 6KCAL', 'food', '雞蛋', 6000], ['麵包 5塊', 'expense', '麵包', 5000],
     ['上限 9007199254740.991', 'expense', '上限', Number.MAX_SAFE_INTEGER]
   ] as const) assert.deepEqual(parseEntry(text), { kind, label, amount_milli });
-  for (const text of ['５００', '買3個蘋果', '繳電話費', '$ 3', '里程 0 km', '票 -3元', '水 1.2345', '單價 1,20',
+  for (const text of ['coffee 1e3', 'coffee 1/2', '５００', '買3個蘋果', '繳電話費', '$ 3', '里程 0 km', '票 -3元', '水 1.2345', '單價 1,20',
     '走路 ０．００１ 公里', '晨跑 2K', '跑步 3km', '運動', '運動 30', '跑步 3m', '超額 9007199254740.992']) {
     assert.deepEqual(parseEntry(text), { kind: 'todo', label: text, amount_milli: null });
   }
@@ -56,9 +56,11 @@ test('quick mutations and their undos preserve the entry through the real gatewa
   assert.equal((await submit('set-done', { id, done: true })).error, 'invalid_input');
   const corrected = await submit('reclassify', { id, kind: 'food' });
   assert.equal((await today()).totals.food, '120');
-  await gateway.undo(added.id);
+  assert.equal((await gateway.undo(added.id)).error, 'action_conflict');
+  assert.equal((await today()).totals.food, '120');
   assert.equal((await gateway.undo(corrected.id)).undoState, 'succeeded');
   assert.deepEqual((await today()).lines.food, []);
+  await submit('remove', { id });
   const plain = await submit('add', { text: '打電話' });
   assert.equal((await submit('reclassify', { id: (plain.result as { id: string }).id, kind: 'expense' })).error, 'invalid_input');
   assert.equal((await submit('add', { text: '打電話', kind: 'food' })).error, 'invalid_input');
@@ -223,4 +225,27 @@ test('dated expenses validate the calendar, label and amount; edit and undo rest
   assert.equal(await total(), '1201.02');
   assert.equal((await gateway.undo(added.id)).undoState, 'succeeded');
   assert.equal(await total(), '1200');
+});
+
+test('stale expense and todo undo preserve subsequent changes', async t => {
+  const { gateway, store } = await harness(t, moduleEnv);
+  const submit = (name: string, input: unknown) => gateway.submit(owner, 'quick.' + name, input);
+  const added = await submit('add', { text: '午餐 10' });
+  const { id, day } = added.result as { id: string; day: string };
+  const edit = await submit('edit-expense', { id, day, label: '午餐', amount: '20' });
+  await submit('edit-expense', { id, day, label: '午餐', amount: '30' });
+  assert.equal((await gateway.undo(edit.id)).error, 'action_conflict');
+  assert.equal((await gateway.read('quick.today')).totals.expense, '30');
+  const todo = await submit('add', { text: '閱讀' });
+  const task = (todo.result as { id: string }).id;
+  const done = await submit('set-done', { id: task, done: false });
+  await submit('set-done', { id: task, done: true });
+  const before = await gateway.read('quick.today');
+  assert.equal((await gateway.undo(done.id)).error, 'action_conflict');
+  assert.deepEqual(await gateway.read('quick.today'), before);
+  const removed = await submit('remove', { id: task });
+  store.db.prepare("INSERT INTO m_quick_entries VALUES (?,'todo','新','新',NULL,?,0,NULL)").run(task, day);
+  assert.equal((await gateway.undo(removed.id)).error, 'action_conflict');
+  assert.equal((await gateway.read('quick.today')).todos[0].text, '新');
+  assert.ok(before.todos[0].done_at);
 });

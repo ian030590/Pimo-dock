@@ -1,3 +1,4 @@
+import { transaction } from '../db/index.ts';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AppError } from '../core/errors.ts';
@@ -66,11 +67,13 @@ export const importInput = z.strictObject({
   })).max(2000)
 });
 
-export function atomic<T>(db: ModuleDb, run: () => T): T {
-  db.exec('BEGIN IMMEDIATE');
-  try { const value = run(); db.exec('COMMIT'); return value; }
-  catch (error) { db.exec('ROLLBACK'); throw error; }
-}
+export { transaction as atomic };
+
+export { csv } from '../core/csv.ts';
+
+type ImportRow = { id: string; label: string; pairable: number; baseKind: Kind };
+const importRow = "SELECT id,label,pairable,CASE WHEN transfer_id IS NULL THEN kind ELSE prior_kind END AS baseKind FROM m_finance_transactions WHERE id=?";
+
 export function commitImport(db: ModuleDb, input: z.infer<typeof importInput>) {
   const p = previews.get(input.token);
   if (!p || p.instance !== instance(db) || p.expires <= Date.now()) throw conflict();
@@ -78,7 +81,7 @@ export function commitImport(db: ModuleDb, input: z.infer<typeof importInput>) {
   const choices = new Map(input.rows.map(r => [r.ref, r.kind]));
   if (p.sheets.some(s => s.failures.length) || choices.size !== p.fresh.length ||
     input.rows.length !== choices.size || p.fresh.some(r => !choices.has(r.ref))) throw new AppError('invalid_input');
-  return atomic(db, () => {
+  return transaction(db, () => {
     const batches: string[] = [], inserted = new Map<string, NewRow>();
     for (const s of p.sheets) {
       const newRows = p.fresh.filter(r => r.account === s.account);
@@ -111,15 +114,24 @@ export function commitImport(db: ModuleDb, input: z.infer<typeof importInput>) {
       update.run(pair, other?.baseKind ?? leg.kind, r.partner);
       paired.add(r.id); paired.add(r.partner);
     }
-    return { result: { inserted: inserted.size }, undo: batches };
+    const select = db.prepare(importRow);
+    const rows = Array.from(inserted.keys(), id => select.get(id) as ImportRow);
+    return { result: { inserted: inserted.size }, undo: { batches, rows } };
   });
 }
 function unpair(db: ModuleDb, pair: string) {
   db.prepare('UPDATE m_finance_transactions SET kind=prior_kind,prior_kind=NULL,transfer_id=NULL WHERE transfer_id=?').run(pair);
 }
-export function undoImport(db: ModuleDb, ids: string[]) {
-  atomic(db, () => {
-    for (const id of ids) {
+export function undoImport(db: ModuleDb, undo: string[] | ReturnType<typeof commitImport>['undo']) {
+  transaction(db, () => {
+    if (!Array.isArray(undo)) {
+      const select = db.prepare(importRow);
+      for (const row of undo.rows) {
+        const current = select.get(row.id);
+        if (!current || current.label !== row.label || current.pairable !== row.pairable || current.baseKind !== row.baseKind) throw conflict();
+      }
+    }
+    for (const id of Array.isArray(undo) ? undo : undo.batches) {
       for (const r of db.prepare('SELECT DISTINCT transfer_id FROM m_finance_transactions WHERE import_id=? AND transfer_id IS NOT NULL').all(id)) {
         unpair(db, String(r.transfer_id));
       }
@@ -132,7 +144,7 @@ export const bankEdit = z.strictObject({ id: z.uuid(), label: z.string().trim().
 type Prior = { id: string; label: string; kind: Kind; transfer_id: string | null; prior_kind: Kind | null; pairable: number };
 const editFields = 'SELECT id,label,kind,transfer_id,prior_kind,pairable FROM m_finance_transactions WHERE ';
 export function editBank(db: ModuleDb, edit: z.infer<typeof bankEdit>) {
-  return atomic(db, () => {
+  return transaction(db, () => {
     const row = db.prepare(editFields + 'id=? AND import_id IS NOT NULL').get(edit.id) as Prior | undefined;
     if (!row) throw new AppError('not_found');
     const undo = [row];
@@ -146,7 +158,7 @@ export function editBank(db: ModuleDb, edit: z.infer<typeof bankEdit>) {
   });
 }
 export function undoBankEdit(db: ModuleDb, rows: { before: Prior; after: Prior }[]) {
-  atomic(db, () => {
+  transaction(db, () => {
     for (const { after } of rows) {
       const current = db.prepare(editFields + 'id=?').get(after.id);
       if (!current || Object.entries(after).some(([key, value]) => current[key] !== value)) throw conflict();

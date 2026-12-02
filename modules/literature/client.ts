@@ -8,6 +8,8 @@ import { AppError, errorCode, logFailure, type ErrorCode } from '../../src/core/
 import { key, type library } from './index.ts';
 import { extractFile } from './zip.ts';
 
+export class MissingWebdav extends AppError {}
+
 const zotero=z.strictObject({userId:z.string().regex(/^\d{1,12}$/), apiKey:z.string().regex(/^[A-Za-z0-9]{24}$/)});
 const webdav=z.strictObject({url:z.string().refine(value=>{
   try {
@@ -16,13 +18,24 @@ const webdav=z.strictObject({url:z.string().refine(value=>{
       && !/[?#\\\s]/.test(value) && !decodeURIComponent(value).split('/').includes('..') && !/%(?:2f|5c|25)/i.test(value);
   } catch {return false;}
 }),username:z.string().min(1).max(254).regex(/^[^\p{Cc}]+$/u),password:z.string().min(1).max(512)});
-export const connection=z.strictObject({zotero:zotero.nullable().optional(),webdav:webdav.nullable().optional()});
+export class ConnectionProblem extends AppError {
+  readonly fix:string;
+  constructor(fix:string) { super('invalid_input'); this.fix=fix; }
+}
+const hosts={us:'webdav.pcloud.com',eu:'ewebdav.pcloud.com'};
+export const connection=z.strictObject({
+  zotero:zotero.partial().extend({userId:zotero.shape.userId.or(z.literal('')).optional(),apiKey:zotero.shape.apiKey.or(z.literal('')).optional()}).nullable().optional(),
+  webdav:webdav.partial().extend({username:webdav.shape.username.or(z.literal('')).optional(),password:webdav.shape.password.or(z.literal('')).optional(),region:z.enum(['us','eu']).optional()})
+    .refine(v=>!(v.url && v.region)).nullable().optional()
+});
 const text=z.string().default('');
 const replySchema=z.object({status:z.int(),version:z.int().nonnegative().nullable(),wait:z.int().nonnegative(),data:z.unknown()});
+const fieldSchema={volume:text,issue:text,pages:text,series:text,publisher:text,place:text,edition:text,ISBN:text,ISSN:text,
+  accessDate:text,language:text,shortTitle:text,extra:text};
 const remote=z.object({key,version:z.int().nonnegative(),data:z.object({
-  itemType:z.string(),title:text,date:text,publicationTitle:text,DOI:text,url:text,abstractNote:text,dateModified:text,
+  ...fieldSchema,dateAdded:text,itemType:z.string(),title:text,date:text,publicationTitle:text,DOI:text,url:text,abstractNote:text,dateModified:text,
   parentItem:text,linkMode:text,contentType:text,filename:text,collections:z.array(key).default([]),
-  creators:z.array(z.object({name:text,firstName:text,lastName:text})).default([]), tags:z.array(z.object({tag:z.string()})).default([])
+  creators:z.array(z.object({creatorType:text,name:text,firstName:text,lastName:text})).default([]), tags:z.array(z.object({tag:z.string()})).default([])
 })});
 function parseRemote<T>(schema:z.ZodType<T>,value:unknown) {
   const result=schema.safeParse(value);
@@ -31,12 +44,21 @@ function parseRemote<T>(schema:z.ZodType<T>,value:unknown) {
 }
 export function literatureClient(gateway:Gateway,vault:Vault,enabled:()=>boolean,now=Date.now) {
   const transport={send:(spec:RequestSpec)=>runConnector(spec)};
-  const status=()=>({zotero:!!vault.get('literature-zotero'),webdav:!!vault.get('literature-webdav'),enabled:enabled(),auto:{checked,error,paused}});
+  function stored<T>(id:string,schema:z.ZodType<T>) {
+    const value=vault.get('literature-'+id);
+    return value ? schema.parse(JSON.parse(value)) : null;
+  }
+  function status() {
+    const z=stored('zotero',zotero), w=stored('webdav',webdav);
+    return {zotero:!!z,webdav:!!w,enabled:enabled(),auto:{checked,error,paused},
+      saved:{zotero:z && {userId:z.userId},webdav:w && {region:new URL(w.url).hostname===hosts.eu?'eu':'us',username:w.username}}};
+  }
   function credential<T>(id:string,schema:z.ZodType<T>) {
     if(!enabled()) throw new AppError('action_disabled');
-    const value=vault.get('literature-'+id);
+    const value=stored(id,schema);
+    if(!value && id==='webdav') throw new MissingWebdav('auth_expired');
     if(!value) throw new AppError('auth_expired');
-    return schema.parse(JSON.parse(value));
+    return value;
   }
   let generation=0, stopped=false, paused=false, failures=0, waitUntil=0, next=0, attempted=-Infinity;
   let waitUser:string|undefined;
@@ -89,10 +111,10 @@ export function literatureClient(gateway:Gateway,vault:Vault,enabled:()=>boolean
           if(page.length<100) return rows;
         }
       }
-      const collections=await pages('collections',z.object({key,version:z.int().nonnegative(),data:z.object({name:z.string()})}));
+      const collections=await pages('collections',z.object({key,version:z.int().nonnegative(),data:z.object({name:z.string(),parentCollection:z.union([key,z.literal(false)]).optional()})}));
       const rows=collections && await pages('items',remote);
       const removed=reset || !collections ? {items:[],collections:[]} : parseRemote(z.object({items:z.array(key),collections:z.array(key)}),(await fetchResource('deleted?since='+baseVersion)).data);
-      return {collections:(collections??[]).map(({key,version,data})=>({key,version,name:data.name})),rows:rows??[],removed,version:version!,unchanged:!collections};
+      return {collections:(collections??[]).map(({key,version,data})=>({key,version,name:data.name,parent:data.parentCollection || null})),rows:rows??[],removed,version:version!,unchanged:!collections};
     }
     const snapshot=await fetchLibrary().catch(e=>{
       if(e!==mismatch) throw e;
@@ -108,6 +130,9 @@ export function literatureClient(gateway:Gateway,vault:Vault,enabled:()=>boolean
     });
     const items=supported.map(({key,version,data})=>({
       ...data,key,version,year:data.date.match(/(?<!\d)\d{4}(?!\d)/)?.[0] ?? '',creators:data.creators.map(c=>c.name||[c.firstName,c.lastName].filter(Boolean).join(' ')),
+      creatorDetails:data.creators.map(({creatorType:type,firstName,lastName,name})=>({type,firstName,lastName,name})),
+      fields:Object.fromEntries(Object.entries(data).filter(([k,v])=>Object.hasOwn(fieldSchema,k) && v)
+        .map(([k,v])=>[k,String(v).slice(0,8192)])),
       tags:data.tags.map(t=>t.tag)
     }));
     const deletions={items:[...deletedItems],collections:[...deletedCollections]};
@@ -164,16 +189,41 @@ export function literatureClient(gateway:Gateway,vault:Vault,enabled:()=>boolean
   }
   return {transport,status,check,sync:()=>start(false),stop(){stopped=true;return Promise.allSettled(pending);},configure(input:z.infer<typeof connection>) {
     const changes=connection.parse(input);
-    for(const [id,value] of Object.entries(changes)) {
-      if(value===null) vault.delete('literature-'+id);
-      else if(value) vault.set('literature-'+id,JSON.stringify(value));
+    const oldZ=stored('zotero',zotero), oldW=stored('webdav',webdav);
+    let nextZ=oldZ, nextW=oldW;
+    if(changes.zotero===null) nextZ=null;
+    else if(changes.zotero) {
+      const {userId=oldZ?.userId,apiKey}=changes.zotero;
+      if(oldZ && userId!==oldZ.userId && (!apiKey || apiKey===oldZ.apiKey))
+        throw new ConnectionProblem('變更 Zotero 使用者 ID 時，請輸入新帳號的 API 金鑰。');
+      if(!userId || !(apiKey || oldZ?.apiKey)) throw new ConnectionProblem('請輸入 Zotero 使用者 ID 和 API 金鑰。');
+      nextZ=zotero.parse({userId,apiKey:apiKey || oldZ?.apiKey});
     }
-    if(changes.zotero!==undefined) {
-      if(changes.zotero?.userId!==waitUser) waitUntil=0;
+    if(changes.webdav===null) nextW=null;
+    else if(changes.webdav) {
+      const {region,username=oldW?.username,password}=changes.webdav;
+      let url=changes.webdav.url??oldW?.url??'https://'+hosts.us;
+      if(region && new URL(url).hostname!==hosts[region]) {
+        const updated=new URL(url);
+        updated.hostname=hosts[region];
+        url=updated.href.replace(/\/$/,'');
+      }
+      if(!username || !(password || oldW?.password)) throw new ConnectionProblem('請輸入 pCloud 使用者名稱和密碼。');
+      nextW=webdav.parse({url,username,password:password || oldW?.password});
+    }
+    function update(id:string,previous:unknown,next:unknown) {
+      if(JSON.stringify(previous)===JSON.stringify(next)) return false;
+      if(next===null) vault.delete('literature-'+id);
+      else vault.set('literature-'+id,JSON.stringify(next));
+      return true;
+    }
+    const changedZ=update('zotero',oldZ,nextZ), changedW=update('webdav',oldW,nextW);
+    if(changedZ) {
+      if(nextZ?.userId!==waitUser) waitUntil=0;
       generation++; active=undefined; seen=undefined; attempted=-Infinity;
       next=failures=0; checked=null; error=null; paused=false;
     }
-    return status();
+    return {...status(),changed:changedZ || changedW};
   },async file(id:string) {
     if(!key.safeParse(id).success) throw new AppError('invalid_input');
     const {item}=await gateway.read('literature.detail',{key:id});

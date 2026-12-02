@@ -1,16 +1,10 @@
-import { node } from './problem.js';
+import { button, editorField, showUndoFeedback, node } from './problem.js';
 
 export function setup({ $, api, command, action, undoAction }) {
   const editor = $('music-editor'), content = $('music-content'), search = $('music-search');
   let view = '首頁', selected, data, original, undoId;
   const target = row => ({ id: row.id, updated: row.updated });
   const values = () => Object.fromEntries(new FormData(editor));
-  const button = (label, click, primary = false) => {
-    const b = node('button', label, 'button' + (primary ? ' primary' : ''));
-    b.type = 'button';
-    b.onclick = click;
-    return b;
-  };
   function discard() {
     if (!editor.hidden && JSON.stringify(values()) !== original && !confirm('放棄目前編輯的內容？')) return false;
     editor.hidden = true;
@@ -18,10 +12,7 @@ export function setup({ $, api, command, action, undoAction }) {
   }
   function feedback(message, id) {
     undoId = id;
-    $('music-feedback').hidden = false;
-    $('music-feedback').firstElementChild.textContent = message;
-    $('music-undo').hidden = !id;
-    if (id) $('music-undo').focus();
+    showUndoFeedback($('music-feedback'), $('music-undo'), message, id);
   }
   function save(name, input, message, fromEditor = false) {
     if (!fromEditor && !discard()) return;
@@ -48,17 +39,7 @@ export function setup({ $, api, command, action, undoAction }) {
     const isTrack = kind === 'track', isLog = kind === 'listen';
     const label = isLog ? '記錄聆聽' : (row ? '編輯' : '新增') + (isTrack ? '歌曲' : '歌單');
     editor.append(node('h2', label));
-    function field(name, title, type, value, max, required = false) {
-      const l = node('label', title), input = node(type === 'textarea' ? type : 'input');
-      if (type !== 'textarea') input.type = type;
-      input.name = name;
-      input.value = value ?? '';
-      input.required = required;
-      if (max) input.maxLength = max;
-      l.append(input);
-      editor.append(l);
-      return input;
-    }
+    const field = editorField.bind(null, editor);
     if (isLog) {
       editor.append(node('p', row.title + ' · ' + row.artist));
       field('at', '聆聽時間（台北）', 'datetime-local', new Date(Date.now()+28800000).toISOString().slice(0,16), 0, true);

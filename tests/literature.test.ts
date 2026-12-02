@@ -48,14 +48,12 @@ test('owner connects, syncs paginated Zotero metadata and reads only known WebDA
   const zotero={userId:'123',apiKey:'Z'.repeat(24)},webdav={username:'reader',password:'private',url:'https://ewebdav.pcloud.com/papers'};
   const post=(body:unknown)=>h.call(path,'POST',body,headers);
   assert.equal((await h.call(path)).status,401);
-  for(const url of ['https://bad.example','https://webdav.pcloud.com.evil','https://me@webdav.pcloud.com','https://webdav.pcloud.com/%2e%2e','https://webdav.pcloud.com?a']) {
-    assert.equal((await post({webdav:{...webdav,url}})).status,400);
-  }
-  assert.equal((await post({zotero:{...zotero,apiKey:'bad'}})).status,400);
-  assert.deepEqual(await (await post({zotero})).json(),{auto,enabled:true,zotero:true,webdav:false});
-  const configured={auto,enabled:true,zotero:true,webdav:true};
-  assert.deepEqual(await (await post({webdav})).json(),configured);
+  const savedZ={zotero:{userId:zotero.userId},webdav:null};
+  assert.deepEqual(await (await post({zotero})).json(),{auto,enabled:true,zotero:true,webdav:false,saved:savedZ,changed:true});
+  const configured={auto,enabled:true,zotero:true,webdav:true,saved:{...savedZ,webdav:{region:'eu',username:webdav.username}}};
+  assert.deepEqual(await (await post({webdav})).json(),{...configured,changed:true});
   assert.deepEqual(await (await h.call(path,'GET',undefined,headers)).json(),configured);
+  assert.deepEqual(await (await post({zotero:{userId:'123',apiKey:''},webdav:{password:''}})).json(),{...configured,changed:false});
   const starts:number[]=[];
   const data=(spec:RequestSpec)=>{
     assert.deepEqual(spec.hosts,['api.zotero.org']);
@@ -97,15 +95,67 @@ test('owner connects, syncs paginated Zotero metadata and reads only known WebDA
   const missing=await file('FILE0001'); assert.equal(missing.status,404); assert.match((await missing.json()).what,/pCloud/);
   const pdf=await file('FILE0001'); assert.equal(pdf.status,200); assert.equal(pdf.headers.get('content-type'),'application/pdf');
   assert.match(pdf.headers.get('content-disposition')!,/filename\*=UTF-8''%/); assert.equal(await pdf.text(),'PDF 測試');
+  const region=await (await post({webdav:{region:'us'}})).json();
+  assert.deepEqual(region.saved.webdav,{region:'us',username:'reader'});
+  h.literature.transport.send=async spec=>{
+    assert.equal(spec.url,'https://webdav.pcloud.com/papers/zotero/FILE0001.zip');
+    assert.deepEqual(spec.hosts,['webdav.pcloud.com']);
+    assert.equal(spec.headers.authorization,'Basic '+Buffer.from('reader:private').toString('base64'));
+    return archive('全文.pdf',8).toString('base64');
+  };
+  assert.equal((await file('FILE0001')).status,200);
   const paused=h.literature.status().auto;
   assert.equal(paused.paused,true);
-  assert.deepEqual(await (await post({webdav:null})).json(),{auto:paused,enabled:true,zotero:true,webdav:false});
+  assert.deepEqual(await (await post({webdav:null})).json(),{auto:paused,enabled:true,zotero:true,webdav:false,saved:savedZ,changed:true});
+  const attachment=(Accept:string)=>h.call('/api/literature/file/FILE0001','GET',undefined,{...headers,Accept});
+  const unconfigured=await attachment('application/json');
+  assert.equal(unconfigured.status,502);
+  assert.match((await unconfigured.json()).what,/pCloud WebDAV 尚未設定/);
+  await post({webdav});
+  h.literature.transport.send=async()=>{ throw new AppError('auth_expired'); };
+  const rejected=await attachment('text/html, application/json');
+  assert.equal(rejected.status,502);
+  const problem=await rejected.json();
+  assert.match(problem.what,/pCloud 拒絕登入/);
+  assert.match(problem.fix,/ewebdav.pcloud.com/);
+  const page=await attachment('text/html,*/*');
+  assert.equal(page.status,502);
+  assert.match(page.headers.get('content-type')!,/text\/html/);
+  assert.match(page.headers.get('content-security-policy')!,/default-src 'none'/);
+  const markup=await page.text();
+  assert.match(markup,/lang="zh-Hant"/);
+  assert.ok(markup.includes(problem.what) && markup.includes(problem.fix));
+  assert.match(markup,/查詢編號 [a-f0-9-]{36}/);
+
+});
+
+test('connection patches validate incomplete credentials and require a new key when switching Zotero accounts',async t=>{
+  const h=await harness(t,{PM_MODULES_DIR:resolve('modules')});
+  const {headers}=await enroll(h);
+  const path='/api/literature/connection',post=(body:unknown)=>h.call(path,'POST',body,headers);
+  const zotero={userId:'123',apiKey:'Z'.repeat(24)},webdav={username:'reader',password:'private'};
+  for(const url of ['https://bad.example','https://webdav.pcloud.com.evil','https://me@webdav.pcloud.com','https://webdav.pcloud.com/%2e%2e','https://webdav.pcloud.com?a']) {
+    assert.equal((await post({webdav:{...webdav,url}})).status,400);
+  }
+  assert.equal((await post({zotero:{...zotero,apiKey:'bad'}})).status,400);
+  for(const [input,message] of [[{webdav:{username:'reader',region:'eu'}},/pCloud.*密碼/],[{zotero:{userId:'123'}},/Zotero.*金鑰/]] as const) {
+    const response=await post(input);
+    assert.equal(response.status,400);
+    const problem=await response.json();
+    assert.equal(problem.code,'invalid_input'); assert.match(problem.fix,message);
+  }
+  assert.equal((await post({zotero})).status,200);
+  const changedId=await post({zotero:{userId:'456',apiKey:''}});
+  assert.equal(changedId.status,400); assert.match((await changedId.json()).fix,/新帳號的 API 金鑰/);
+  const combined=await post({zotero:null,webdav:{username:'reader'}});
+  assert.equal(combined.status,400);
+  assert.deepEqual(h.literature.status().saved.zotero,{userId:'123'});
 });
 
 test('incremental Zotero sync submits changed rows, restores deletions on undo and resets on account change',async t=>{
   const h=await harness(t,{PM_MODULES_DIR:resolve('modules')});
   const submit=t.mock.method(h.gateway,'submit');
-  const configure=(userId:string)=>h.literature.configure({zotero:{userId,apiKey:'Z'.repeat(24)}});
+  const configure=(userId:string)=>h.literature.configure({zotero:{userId,apiKey:(userId==='123'?'Z':'X').repeat(24)}});
   const book=(key:string,version:number,title:string,itemType='book')=>({key,version,data:{title,itemType}});
   configure('123');
   const requests:string[]=[];
@@ -118,7 +168,7 @@ test('incremental Zotero sync submits changed rows, restores deletions on undo a
     assert.ok(url.pathname.startsWith('/users/'+(stage===3?'456':'123')+'/'));
     if(resource==='deleted') return {items:stage===1?['DELETE01']:[],collections:stage===1?['COLLECT1']:[]};
     assert.equal(url.searchParams.get('start'),'0');
-    if(resource==='collections') return stage===0?[{key:'COLLECT1',version:6,data:{name:'分類'}}]:[];
+    if(resource==='collections') return stage===0?[{key:'COLLECT1',version:6,data:{name:'分類',parentCollection:'PARENT01'}}]:[];
     if(stage===0) return ['UPDATE01','DELETE01','TONOTE01','STABLE01'].map(key=>book(key,1,key));
     if(stage===1) return [book('UPDATE01',7,'修訂'),book('NEWKEY01',8,'新書'),book('TONOTE01',9,'筆記','note')];
     return stage===3?[book('SECOND01',1,'新帳號')]:[];
@@ -129,6 +179,14 @@ test('incremental Zotero sync submits changed rows, restores deletions on undo a
   const initial=await list(), initialMeta=await h.gateway.read('literature.meta');
   assert.deepEqual(requests.splice(0),['collections','items']);
   const first=(await submit.mock.calls.at(-1)!.result!)!;
+  const original=library.parse(submit.mock.calls.at(-1)!.arguments[2]);
+  for(const field of ['items','collections'] as const) {
+    const patch={...original,reset:false,baseVersion:6,version:7,
+      [field]:original[field].map(row=>({...row,version:row.version-1})),deletedItems:['STABLE01']};
+    assert.equal((await h.gateway.submit(owner,'literature.apply',patch)).error,'action_conflict');
+    assert.deepEqual(await list(),initial);
+    assert.deepEqual(await h.gateway.read('literature.meta'),initialMeta);
+  }
   stage=1;
   const delta=await h.literature.sync() as {changed:number;deleted:number;items:number};
   assert.deepEqual(requests.splice(0),['collections','items','deleted']);
@@ -162,12 +220,12 @@ test('incremental Zotero sync submits changed rows, restores deletions on undo a
   assert.deepEqual((await list()).sort((a:{key:string},b:{key:string})=>a.key.localeCompare(b.key)),
     initial.sort((a:{key:string},b:{key:string})=>a.key.localeCompare(b.key)));
   assert.deepEqual(await h.gateway.read('literature.meta'),initialMeta);
-  assert.deepEqual((await h.gateway.read('literature.collections')).collections,[{key:'COLLECT1',name:'分類'}]);
+  assert.deepEqual((await h.gateway.read('literature.collections')).collections,[{key:'COLLECT1',name:'分類',parent:'PARENT01',count:0}]);
 });
 
 test('literature migration keeps legacy rows and leaves account unknown for the next full sync',async t=>{
   const {store}=await harness(t);
-  const migrations=['0001_init.sql','0002_incremental.sql'].map(name=>({name,
+  const migrations=['0001_init.sql','0002_incremental.sql','0003_attachment_parent.sql'].map(name=>({name,
     source:readFileSync(new URL('../modules/literature/migrations/'+name,import.meta.url),'utf8')}));
   migrateModule(store.path,'literature',migrations.slice(0,1));
   const items=[{key:'BOOK0001',version:3,title:'研究'},{key:'BOOK0002',version:4,title:'歷史'}];
@@ -234,7 +292,7 @@ test('changing page versions restart from zero once and leave the database untou
   h.literature.transport.send=async spec=>{
     const start=new URL(spec.url).searchParams.get('start')!;
     starts.push(start);
-    return start==='0'?response(1,Array.from({length:100},(_,i)=>({key:String(i).padStart(8,'0'),version:1,data:{name:'分類'}}))):response(2);
+    return start==='0'?response(1,Array.from({length:100},(_,i)=>({key:String(i).padStart(8,'0'),version:1,data:{name:'分類',parentCollection:'PARENT01'}}))):response(2);
   };
   await assert.rejects(h.literature.sync(),{code:'action_conflict'});
   assert.deepEqual(starts,['0','100','0','100']);
@@ -258,7 +316,7 @@ test('manual sync joins, configuration replaces an in-flight run, disabling and 
     for(const save of [{},{webdav:null}]) {client.configure(save); assert.equal(client.sync(),job); }
     let stopped;
     if(operation==='configure') {
-      client.configure({zotero:{...account,userId:'124'}});
+      client.configure({zotero:{...account,userId:'124',apiKey:'X'.repeat(24)}});
       client.transport.send=async()=>response(1);
       const replacement=client.sync();
       assert.notEqual(job,replacement);
@@ -297,4 +355,43 @@ test('automatic scheduling honors retry delay, successful backoff, auth pause an
   now+=1_999_999; await tick(true); await tick(); assert.equal(calls,6);
   now++; await tick(); assert.equal(calls,7);
   client.configure({zotero:{...account,userId:'456'}}); await tick(); assert.equal(calls,8);
+});
+
+test('upgraded account refetches equal-version items with since=0 and preserves collection membership',async t=>{
+  const h=await harness(t,{PM_MODULES_DIR:resolve('modules')});
+  const db=h.store.db;
+  db.exec("ALTER TABLE m_literature_collections DROP COLUMN parent");
+  db.exec("INSERT INTO m_literature_meta VALUES (1,'123',7,1234,'legacy')");
+  const legacy={key:'OLDITEM1',version:7,itemType:'book',title:'Old',year:'',creators:['Jo Wu'],collections:[],tags:[],DOI:'',publicationTitle:''};
+  db.prepare('INSERT INTO m_literature_items VALUES (?,?,?)').run(legacy.key,7,JSON.stringify(legacy));
+  db.exec(readFileSync(new URL('../modules/literature/migrations/0004_collection_parent.sql',import.meta.url),'utf8'));
+  const meta=await h.gateway.read('literature.meta');
+  assert.equal(meta.library_version,0); assert.equal(meta.user_id,'123');
+  const old=(await h.gateway.read('literature.detail',{key:legacy.key})).item;
+  assert.deepEqual([old.fields,old.creatorDetails,old.dateAdded],[{},[],'']);
+  assert.deepEqual((await h.gateway.read('literature.list'))[0].lastNames,['Jo Wu']);
+  h.literature.configure({zotero:{userId:'123',apiKey:'Z'.repeat(24)}});
+  const received:string[]=[];
+  h.literature.transport.send=async spec=>{
+    const url=new URL(spec.url), resource=url.pathname.split('/').pop()!;
+    received.push(resource); assert.equal(url.searchParams.get('since'),'0');
+    const data=resource==='collections'?[{key:'PARENT01',version:7,data:{name:'主題',parentCollection:false}},
+      {key:'CHILD001',version:7,data:{name:'細目',parentCollection:'PARENT01'}}]:
+      resource==='deleted'?{items:[],collections:[]}:[
+        {key:legacy.key,version:7,data:{itemType:'book',title:'Old',volume:'2',dateAdded:'2024-01-01',creators:[{creatorType:'editor',lastName:'Wu',firstName:'Jo'}]}},
+        {key:'NEWITEM1',version:7,data:{itemType:'book',collections:['CHILD001']}},
+        {key:'FILE0001',version:7,data:{itemType:'attachment',parentItem:legacy.key,filename:'old.pdf'}}];
+    return {status:200,version:7,wait:0,data};
+  };
+  await h.literature.sync();
+  assert.deepEqual(received,['collections','items','deleted']);
+  const info=await h.gateway.read('literature.collections');
+  assert.deepEqual([info.total,info.unfiled],[2,1]);
+  assert.deepEqual(info.collections.find((c:{key:string})=>c.key==='CHILD001'),{key:'CHILD001',parent:'PARENT01',name:'細目',count:1});
+  const list=await h.gateway.read('literature.list',{collection:'unfiled'});
+  assert.equal(list.length,1);
+  assert.deepEqual([list[0].key,list[0].lastNames,list[0].dateAdded,list[0].attachment],[legacy.key,['Wu'],'2024-01-01','pdf']);
+  const {item}=await h.gateway.read('literature.detail',{key:legacy.key});
+  assert.deepEqual(item.fields,{volume:'2'});
+  assert.deepEqual(item.creatorDetails,[{type:'editor',name:'',firstName:'Jo',lastName:'Wu'}]);
 });

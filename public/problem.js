@@ -5,6 +5,32 @@ export function node(tag, text, className) {
   return element;
 }
 
+export function button(label, click, primary = false) {
+  const b = node('button',label,primary ? 'button primary' : 'button');
+  b.type = 'button';
+  b.onclick = click;
+  return b;
+}
+
+export function editorField(editor, name, title, type, value, max, required = false) {
+  const l = node('label', title), input = node(type === 'textarea' ? type : 'input');
+  if (type !== 'textarea') input.type = type;
+  input.name = name;
+  input.value = value ?? '';
+  input.required = required;
+  if (max) input.maxLength = max;
+  l.append(input);
+  editor.append(l);
+  return input;
+}
+
+export function showUndoFeedback(feedback, undo, message, id) {
+  feedback.hidden = false;
+  feedback.firstElementChild.textContent = message;
+  undo.hidden = !id;
+  if (id) undo.focus();
+}
+
 export async function request(path, body, signal) {
   const response = await fetch(path, body === undefined ? { signal } : {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)

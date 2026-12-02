@@ -43,8 +43,8 @@ const audit = String.raw`(() => {
   const view = dialog || document.querySelector('[data-view]:not([hidden])');
   const roots = dialog ? [dialog] : [view, document.querySelector('header'), document.querySelector('nav')].filter(Boolean);
   const scope = dialog || document.body;
-  // Calendar day cells are intentionally flush.
-  const calendarGrid = '.month-grid, #calendar-grid, .ex-calendar, .ex-week';
+  // Calendar cells and literature navigation rows are intentionally flush.
+  const denseRows = '.month-grid, #calendar-grid, .ex-calendar, .ex-week, #lit-tree, #lit-tree button, #lit-items table, #lit-columns, #lit-list, #lit-list tr, #lit-list td';
   const hasContent = e => e.matches('button,input,select,textarea') || e.innerText?.trim();
   for (const parent of [scope, ...scope.querySelectorAll('*')]) {
     if (parent.childElementCount < 2 || !shown(parent)) continue;
@@ -63,12 +63,12 @@ const audit = String.raw`(() => {
         rect.top < a.rect.bottom && rect.bottom > a.rect.top);
       if (!b) continue;
       const gap = b.rect.left - a.rect.right;
-      if (gap < 16 && !parent.matches(calendarGrid) && !inlineRun(a,b) && hasContent(a.el) && hasContent(b.el))
+      if (gap < 16 && !parent.matches(denseRows) && !inlineRun(a,b) && hasContent(a.el) && hasContent(b.el))
         out.push({kind:'horizontal-gap',gap,parent:path(parent),a:name(a.el),b:name(b.el)});
       if (W < 600 && rowBox(a.el) && rowBox(b.el) && Math.abs(a.rect.height - b.rect.height) > 1)
         out.push({kind:'uneven-row',parent:path(parent),a:name(a.el),b:name(b.el),heights:[a.rect.height,b.rect.height]});
     }
-    if (parent === document.body || parent.matches(calendarGrid)) continue;
+    if (parent === document.body || parent.matches(denseRows)) continue;
     const stacked = siblings.filter(({el,rect}) => rect.width > 1 && rect.height > 1 && hasContent(el))
       .sort((a,b) => a.rect.top - b.rect.top);
     for (const a of stacked) {
@@ -91,7 +91,7 @@ const audit = String.raw`(() => {
       const a = kids[i-1].getBoundingClientRect(), b = kids[i].getBoundingClientRect();
       const vertical = b.top >= a.bottom - 1, horizontal = !vertical && b.left >= a.right - 1;
       const gap = vertical ? b.top - a.bottom : horizontal ? b.left - a.right : null;
-      if (gap === null || gap >= 4 || parent.matches(calendarGrid)) continue;
+      if (gap === null || gap >= 4 || parent.matches(denseRows)) continue;
       if (vertical && gap === 0 && a.left < b.right && b.left < a.right) {
         const upper = getComputedStyle(kids[i-1]), lower = getComputedStyle(kids[i]);
         if (parseFloat(upper.paddingBottom) > 0 && parseFloat(lower.paddingTop) > 0 &&
@@ -158,6 +158,7 @@ test('every route keeps space between boxes', async t => {
     const profile = join(h.root,'chrome');
     const browser = spawn(chrome,['--headless','--remote-debugging-port=0','--user-data-dir=' + profile,'about:blank'],{stdio:'ignore'});
     try {
+      await once(browser,'spawn');
       const active = join(profile,'DevToolsActivePort');
       for (const end = Date.now() + 15000; !existsSync(active); await delay(100)) assert.ok(Date.now() < end,'Chromium did not start');
       const port = readFileSync(active,'utf8').split('\n')[0];
@@ -223,7 +224,16 @@ test('every route keeps space between boxes', async t => {
         .map(f => ({page,...f})));
       assert.deepEqual(failures,[],JSON.stringify(failures,null,2));
     } finally {
-      browser.kill();
+      if (browser.exitCode === null && browser.signalCode === null && browser.pid !== undefined) {
+        const stopped = once(browser,'exit');
+        const force = setTimeout(() => browser.kill('SIGKILL'),5000);
+        try {
+          browser.kill('SIGTERM');
+          await stopped;
+        } finally {
+          clearTimeout(force);
+        }
+      }
     }
   } finally {
     if (server.listening) await new Promise<void>(done => server.close(() => done()));

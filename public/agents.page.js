@@ -1,5 +1,5 @@
-import { node, showProblem } from './problem.js';
-import { button, markdown, replyCard, attachments, thumbnail } from './agents-chat.js';
+import { button, node, showProblem } from './problem.js';
+import { markdown, replyCard, attachments, thumbnail } from './agents-chat.js';
 
 const base = '/api/agent-chat', chats = base+'/chats';
 const states = {starting:'啟動中',working:'執行中',idle:'等你輸入',waiting:'需要你回覆',ended:'已結束',failed:'啟動失敗'};

@@ -1,28 +1,16 @@
+import { chrome, pageClient, pageSocket } from './fixtures/chromium.ts';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { setTimeout as delay } from 'node:timers/promises';
 import { serve } from '@hono/node-server';
 import { reminderGrant } from '../src/core/push.ts';
 import { enroll, harness } from './fixtures/harness.ts';
 
 const output = process.argv[2];
 assert.ok(output, 'Usage: node tests/bible-ui-check.ts <screenshot-directory>');
-const chrome = join(homedir(), 'Library/Caches/ms-playwright/chromium-1223/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
-
-async function until(description: string, ready: () => Promise<unknown>) {
-  const end = Date.now() + 15000;
-  while (Date.now() < end) {
-    if (await ready()) return;
-    await delay(100);
-  }
-  assert.fail('Timed out waiting for ' + description);
-}
-
 test('owner reads and annotates scripture on phone and desktop', async t => {
   assert.ok(existsSync(chrome), chrome);
   mkdirSync(output,{recursive:true});
@@ -33,39 +21,10 @@ test('owner reads and annotates scripture on phone and desktop', async t => {
     await once(server,'listening');
     const profile = join(h.root,'chrome');
     const browser = spawn(chrome,['--headless','--remote-debugging-port=0','--user-data-dir=' + profile,'about:blank'],{stdio:'ignore'});
-    const stopped = once(browser,'exit');
     try {
-      const active = join(profile,'DevToolsActivePort');
-      await until('Chromium debugging port',async () => existsSync(active));
-      const port = readFileSync(active,'utf8').split('\n')[0];
-      const pages = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json() as {type:string;webSocketDebuggerUrl:string}[];
-      const ws = new WebSocket(pages.find(page => page.type === 'page')!.webSocketDebuggerUrl);
-      await once(ws,'open');
-      let sequence = 0;
-      async function cdp(method: string, params: object = {}) {
-        const id = ++sequence;
-        const reply = new Promise<Record<string,any>>((accept,reject) => {
-          const timer = setTimeout(() => reject(Error('CDP timeout: ' + method)),10000);
-          function receive(event: MessageEvent) {
-            const data = JSON.parse(event.data);
-            if (data.id !== id) return;
-            clearTimeout(timer);
-            ws.removeEventListener('message',receive);
-            if (data.error) reject(Error(data.error.message));
-            else accept(data.result);
-          }
-          ws.addEventListener('message',receive);
-        });
-        ws.send(JSON.stringify({id,method,params}));
-        return reply;
-      }
-      async function evaluate(expression: string) {
-        const res = await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});
-        assert.equal(res.exceptionDetails,undefined,res.exceptionDetails?.exception?.description);
-        return res.result.value;
-      }
-      const click = (selector: string) => evaluate('document.querySelector(' + JSON.stringify(selector) + ').click()');
-      const wait = (expression: string) => until(expression,() => evaluate(expression));
+      await once(browser,'spawn');
+      const ws = await pageSocket(profile);
+      const { cdp, evaluate, click, wait, screenshot } = await pageClient(ws, output);
       const date = (value: string) => evaluate(`document.querySelector('#bible-date').value='${value}'; document.querySelector('#bible-date').dispatchEvent(new Event('change'))`);
       const resize = (width: number, height: number) => cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
       const origin = h.config.origin, [name,value] = headers.Cookie.split('=');
@@ -121,12 +80,6 @@ test('owner reads and annotates scripture on phone and desktop', async t => {
       await wait("document.querySelector('#bible-chapters h3').textContent === '創世記 5'");
       await click('#bible-prev');
       await wait("document.querySelector('.verse.golden')?.dataset.color === 'yellow'");
-      async function screenshot(name: string) {
-        await delay(300);
-        assert.ok(await evaluate("document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth && document.documentElement.scrollWidth <= innerWidth"),name + ' overflows');
-        const shot = await cdp('Page.captureScreenshot',{format:'png'});
-        writeFileSync(join(output,name + '.png'),Buffer.from(shot.data,'base64'));
-      }
       for (const [width,height] of [[320,568],[390,844],[430,932],[1280,900]]) {
         await resize(width,height);
         await evaluate("document.querySelector('main').scrollTop=0");
@@ -183,8 +136,16 @@ test('owner reads and annotates scripture on phone and desktop', async t => {
       }
       ws.close();
     } finally {
-      browser.kill();
-      await stopped;
+      if (browser.exitCode === null && browser.signalCode === null && browser.pid !== undefined) {
+        const stopped = once(browser,'exit');
+        const force = setTimeout(() => browser.kill('SIGKILL'),5000);
+        try {
+          browser.kill('SIGTERM');
+          await stopped;
+        } finally {
+          clearTimeout(force);
+        }
+      }
     }
   } finally {
     if (server.listening) await new Promise<void>(done => server.close(() => done()));

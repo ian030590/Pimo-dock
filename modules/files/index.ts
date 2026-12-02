@@ -1,3 +1,4 @@
+import { csv } from '../../src/core/csv.ts';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AppError } from '../../src/core/errors.ts';
@@ -58,10 +59,6 @@ function list(db: Db, input?: z.infer<typeof search>) {
     .all(input?.kind ?? null, input?.kind ?? null, input?.collection ?? null, input?.collection ?? null)
     .map(decode).filter(e => [e.name, e.path, e.note, ...e.tags].some(s => s.toLowerCase().includes(q)));
 }
-function csvCell(value: string) {
-  const safe = /^[\s]*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
-  return '"' + safe.replaceAll('"', '""') + '"';
-}
 export const actions = {
   'files.create': {
     schema: fields, risk: 'reversible', describe: () => '新增檔案位置',
@@ -98,9 +95,9 @@ export const actions = {
   } satisfies ModuleAction<z.infer<typeof search>>,
   'files.export': {
     schema: z.strictObject({}).nullish(), risk: 'read', describe: () => '匯出檔案位置',
-    run: (_, { db }) => ({ result: { csv: [
+    run: (_, { db }) => ({ result: { csv: csv([
       ['名稱','位置','連結或路徑','集合','標籤','備註','星號','更新時間'],
       ...list(db).map(e => [e.name,e.kind,e.path,e.collection,e.tags.join('，'),e.note,e.starred ? '是' : '否',new Date(e.updated).toISOString()])
-    ].map(row => row.map(csvCell).join(',')).join('\r\n') } })
+    ]) } })
   } satisfies ModuleAction
 };

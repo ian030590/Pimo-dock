@@ -16,7 +16,7 @@
     "pm": "node src/cli.ts",
     "mask": "node tools/mask-statement.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-concurrency=1 \"tests/**/*.test.ts\"",
+    "test": "node --test --test-concurrency=4 \"tests/**/*.test.ts\"",
     "verify": "npm run typecheck && npm test"
   },
   "dependencies": {

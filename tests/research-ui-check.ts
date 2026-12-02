@@ -1,28 +1,16 @@
+import { chrome, pageClient, pageSocket } from './fixtures/chromium.ts';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { setTimeout as delay } from 'node:timers/promises';
 import { serve } from '@hono/node-server';
 import { owner, createAgent } from '../src/core/agents.ts';
 import { enroll, harness } from './fixtures/harness.ts';
 
 const output = process.argv[2];
 assert.ok(output, 'Usage: node tests/research-ui-check.ts <screenshot-directory>');
-const chrome = join(homedir(), 'Library/Caches/ms-playwright/chromium-1223/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
-
-async function until(description: string, ready: () => Promise<unknown>) {
-  const end = Date.now() + 15000;
-  while (Date.now() < end) {
-    if (await ready()) return;
-    await delay(100);
-  }
-  assert.fail('Timed out waiting for ' + description);
-}
-
 test('research literature, drafts, citations and notes on phone and desktop', async t=>{
   assert.ok(existsSync(chrome),chrome);
   mkdirSync(output,{recursive:true});
@@ -55,39 +43,10 @@ test('research literature, drafts, citations and notes on phone and desktop', as
     await once(server,'listening');
     const profile = join(h.root,'chrome');
     const browser = spawn(chrome,['--headless','--remote-debugging-port=0','--user-data-dir=' + profile,'about:blank'],{stdio:'ignore'});
-    const stopped = once(browser,'exit');
     try {
-      const active = join(profile,'DevToolsActivePort');
-      await until('Chromium debugging port',async () => existsSync(active));
-      const port = readFileSync(active,'utf8').split('\n')[0];
-      const pages = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json() as {type:string;webSocketDebuggerUrl:string}[];
-      const ws = new WebSocket(pages.find(page => page.type === 'page')!.webSocketDebuggerUrl);
-      await once(ws,'open');
-      let sequence = 0;
-      async function cdp(method: string, params: object = {}) {
-        const id = ++sequence;
-        const reply = new Promise<Record<string,any>>((accept,reject) => {
-          const timer = setTimeout(() => reject(Error('CDP timeout: ' + method)),10000);
-          function receive(event: MessageEvent) {
-            const data = JSON.parse(event.data);
-            if (data.id !== id) return;
-            clearTimeout(timer);
-            ws.removeEventListener('message',receive);
-            if (data.error) reject(Error(data.error.message));
-            else accept(data.result);
-          }
-          ws.addEventListener('message',receive);
-        });
-        ws.send(JSON.stringify({id,method,params}));
-        return reply;
-      }
-      async function evaluate(expression: string) {
-        const res = await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});
-        assert.equal(res.exceptionDetails,undefined,res.exceptionDetails?.exception?.description);
-        return res.result.value;
-      }
-      const click = (selector: string) => evaluate('document.querySelector(' + JSON.stringify(selector) + ').click()');
-      const wait = (expression: string) => until(expression,() => evaluate(expression));
+      await once(browser,'spawn');
+      const ws = await pageSocket(profile);
+      const { cdp, evaluate, click, wait, capture: shot } = await pageClient(ws, output);
       const errors:string[]=[],detailGets:string[]=[];
       ws.addEventListener('message',event=>{
         const {method,params}=JSON.parse(event.data);
@@ -112,10 +71,6 @@ test('research literature, drafts, citations and notes on phone and desktop', as
         const levels:number[]=await evaluate("[...document.querySelectorAll('#research :is(h1,h2,h3,h4,h5,h6)')].filter(h=>h.checkVisibility()).map(h=>Number(h.tagName.slice(1)))");
         assert.equal(levels[0],1);
         assert.ok(levels.every((n,i)=>!i || n<=levels[i-1]+1),JSON.stringify(levels));
-      }
-      async function shot(name:string) {
-        const png=await cdp('Page.captureScreenshot',{format:'png'});
-        writeFileSync(join(output,name+'.png'),Buffer.from(png.data,'base64'));
       }
       for(const [width,id] of topics) {
         await cdp('Emulation.setDeviceMetricsOverride',{width,height:width===1280?900:812,deviceScaleFactor:1,mobile:width<1024});
@@ -190,6 +145,17 @@ test('research literature, drafts, citations and notes on phone and desktop', as
         await press('#research-undo');await wait(q('#research-notes summary')+'!==null');
       }
       assert.deepEqual(errors,[]);ws.close();
-    } finally {browser.kill();await stopped;}
+    } finally {
+      if (browser.exitCode === null && browser.signalCode === null && browser.pid !== undefined) {
+        const stopped = once(browser,'exit');
+        const force = setTimeout(() => browser.kill('SIGKILL'),5000);
+        try {
+          browser.kill('SIGTERM');
+          await stopped;
+        } finally {
+          clearTimeout(force);
+        }
+      }
+    }
   } finally {if(server.listening) await new Promise<void>(done=>server.close(()=>done()));}
 });

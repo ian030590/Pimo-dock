@@ -35,16 +35,16 @@ export class RagIndex {
   constructor(db:DatabaseSync,gateway:Gateway,file:RagIndex['file'],enabled:()=>boolean) {
     this.db=db;this.gateway=gateway;this.file=file;this.enabled=enabled;
   }
-  private clear(key:string,keep?:string[]) {
+  private clear(key:string,keep?:string[],prepare=this.db.prepare.bind(this.db)) {
     const where=' WHERE key=?'+(keep?' AND attachment IS NOT NULL AND attachment NOT IN (SELECT value FROM json_each(?))':'');
     const args=keep?[key,JSON.stringify(keep)]:[key];
-    this.db.prepare('DELETE FROM rag_fts WHERE rowid IN (SELECT id FROM rag_chunks'+where+')').run(...args);
-    this.db.prepare('DELETE FROM rag_chunks'+where).run(...args);
+    prepare('DELETE FROM rag_fts WHERE rowid IN (SELECT id FROM rag_chunks'+where+')').run(...args);
+    prepare('DELETE FROM rag_chunks'+where).run(...args);
   }
-  private chunk(key:string,attachment:string|null,page:number|null,text:string) {
+  private chunk(key:string,attachment:string|null,page:number|null,text:string,prepare=this.db.prepare.bind(this.db)) {
     if(!text.trim()) return;
-    const {lastInsertRowid}=this.db.prepare('INSERT INTO rag_chunks(key,attachment,page,text) VALUES (?,?,?,?)').run(key,attachment,page,text);
-    this.db.prepare('INSERT INTO rag_fts(rowid,tokens) VALUES (?,?)').run(lastInsertRowid,tokens(text).join(' '));
+    const {lastInsertRowid}=prepare('INSERT INTO rag_chunks(key,attachment,page,text) VALUES (?,?,?,?)').run(key,attachment,page,text);
+    prepare('INSERT INTO rag_fts(rowid,tokens) VALUES (?,?)').run(lastInsertRowid,tokens(text).join(' '));
   }
   refresh(keys:string[],retry=false) {
     const work=this.refreshQueue.then(()=>this.refreshLibrary(keys,retry));
@@ -74,12 +74,21 @@ export class RagIndex {
     for(const a of rows) if(a.itemType==='attachment' && (a.contentType==='application/pdf'||(!a.contentType && /\.pdf$/i.test(a.filename)))) {
       const list=attachments.get(a.parentItem||a.key)??[]; list.push({key:a.key,version:a.version}); attachments.set(a.parentItem||a.key,list);
     }
+    const statements=new Map<string,ReturnType<DatabaseSync['prepare']>>();
+    const prepare=(sql:string)=>{
+      let statement=statements.get(sql);
+      if(!statement) {
+        statement=this.db.prepare(sql);
+        statements.set(sql,statement);
+      }
+      return statement;
+    };
     await this.batches(rows.filter(row=>row.itemType!=='attachment'||!row.parentItem),row=>{
       const {key,title,creators,year,DOI}=row, meta=JSON.stringify({key,title,creators,year,DOI});
       live.add(key);
       const manifest=attachments.get(key)??[],files=JSON.stringify(manifest);
       const abstract=[title,creators.join(', '),year,DOI,row.abstractNote].join('\n').slice(0,60000);
-      const hash=sha256(JSON.stringify([2,meta,abstract])), prior=this.db.prepare('SELECT * FROM rag_documents WHERE key=?').get(key);
+      const hash=sha256(JSON.stringify([2,meta,abstract])), prior=prepare('SELECT * FROM rag_documents WHERE key=?').get(key);
       const wanted=linked.has(key);
       const previous:Indexed[]=JSON.parse(String(prior?.indexed??'[]'));
       const indexed=previous.filter(a=>manifest.some(f=>f.key===a.key && f.version===a.version)
@@ -90,19 +99,19 @@ export class RagIndex {
       else if(!wanted && (prior?.attachments!==files || status==='pending')) status='metadata';
       else if(wanted && (prior?.attachments!==files || indexed.length<previous.length || status==='metadata' || retry && keys.includes(key) && status==='failed')) status='pending';
       if(prior?.hash===hash && prior.attachments===files && prior.status===status && prior.wanted===Number(wanted) && previous.length===indexed.length) return;
-      this.db.prepare('INSERT INTO rag_documents VALUES (?,?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET hash=excluded.hash,paper=excluded.paper,attachments=excluded.attachments,status=excluded.status,wanted=excluded.wanted,indexed=excluded.indexed')
+      prepare('INSERT INTO rag_documents VALUES (?,?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET hash=excluded.hash,paper=excluded.paper,attachments=excluded.attachments,status=excluded.status,wanted=excluded.wanted,indexed=excluded.indexed')
         .run(key,hash,meta,files,status,Number(wanted),JSON.stringify(indexed));
-      if(prior?.attachments!==files || indexed.length!==previous.length) this.clear(key,indexed.map(a=>a.key));
+      if(prior?.attachments!==files || indexed.length!==previous.length) this.clear(key,indexed.map(a=>a.key),prepare);
       if(prior?.hash!==hash) {
-        const old=this.db.prepare('SELECT id FROM rag_chunks WHERE key=? AND attachment IS NULL').get(key);
-        if(old) {this.db.prepare('DELETE FROM rag_fts WHERE rowid=?').run(old.id);this.db.prepare('DELETE FROM rag_chunks WHERE id=?').run(old.id);}
-        this.chunk(key,null,null,abstract);
+        const old=prepare('SELECT id FROM rag_chunks WHERE key=? AND attachment IS NULL').get(key);
+        if(old) {prepare('DELETE FROM rag_fts WHERE rowid=?').run(old.id);prepare('DELETE FROM rag_chunks WHERE id=?').run(old.id);}
+        this.chunk(key,null,null,abstract,prepare);
       }
     });
     if(this.stopped || !this.db.isOpen) return;
-    const removed=this.db.prepare('SELECT key FROM rag_documents').all().filter(row=>!live.has(String(row.key)));
+    const removed=prepare('SELECT key FROM rag_documents').all().filter(row=>!live.has(String(row.key)));
     await this.batches(removed,row=>{
-      this.clear(String(row.key));this.db.prepare('DELETE FROM rag_documents WHERE key=?').run(row.key);
+      this.clear(String(row.key),undefined,prepare);prepare('DELETE FROM rag_documents WHERE key=?').run(row.key);
     });
     this.start();
   }

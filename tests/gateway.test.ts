@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { z } from 'zod';
 import { createAgent, owner, revokeAgent } from '../src/core/agents.ts';
 import { AppError } from '../src/core/errors.ts';
+import { openDb } from '../src/db/index.ts';
 import { strictRisk } from '../src/core/gateway.ts';
 import { enroll, harness, loadStepUp } from './fixtures/harness.ts';
 
@@ -261,5 +262,17 @@ test('the action HTTP route rejects over 64 JSON levels before recursive validat
       assert.equal(body.code, 'invalid_input');
       assert.deepEqual(Object.keys(body), ['code', 'what', 'impact', 'data', 'fix', 'action', 'technical']);
     }
+  }
+});
+
+test('idle tick completes while a second connection holds the write reservation', async t => {
+  const h = await harness(t);
+  const writer = openDb(h.store.path);
+  try {
+    h.store.db.exec('PRAGMA busy_timeout=0');
+    writer.exec('BEGIN IMMEDIATE');
+    await h.gateway.tick();
+  } finally {
+    writer.close();
   }
 });

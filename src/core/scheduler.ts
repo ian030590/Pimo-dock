@@ -27,10 +27,12 @@ export class Scheduler {
     for (const [id, schedules] of this.modules.schedules) {
       if (!this.modules.enabled(id)) continue;
       for (const { action, at, maxLateMinutes } of schedules) {
-        const late = minutes(time) - minutes(at);
-        if (late < 0 || late > maxLateMinutes) continue;
+        const difference = minutes(time) - minutes(at);
+        const late = (difference + 1440) % 1440;
+        if (late > maxLateMinutes) continue;
+        const occurrence = difference < 0 ? new Date(Date.parse(day) - 86_400_000).toISOString().slice(0, 10) : day;
         jobs.push(this.gateway.submit({ kind: 'module', id: `module:${id}`, actions: [action] },
-          action, { day }, `schedule/${action}/${day}`));
+          action, { day: occurrence }, `schedule/${action}/${occurrence}`));
       }
     }
     const results = await Promise.allSettled([...jobs, ...(this.dispatch ? [this.dispatch()] : [])]);

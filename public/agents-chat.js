@@ -1,4 +1,4 @@
-import { node } from './problem.js';
+import { button, node } from './problem.js';
 
 export function markdown(text) {
   const root = node('div', undefined, 'agent-markdown');
@@ -68,13 +68,6 @@ export function requestText(tool, input) {
   }
   if (tool === 'Write' && typeof input?.content === 'string') return input.file_path+'\n'+input.content;
   return JSON.stringify(input,null,2);
-}
-
-export function button(label, click, primary = false) {
-  const b = node('button',label,primary ? 'button primary' : 'button');
-  b.type = 'button';
-  b.onclick = click;
-  return b;
 }
 
 function questionForm(questions, send) {

@@ -1,3 +1,5 @@
+import { csv } from '../../src/core/csv.ts';
+import { transaction } from '../../src/db/index.ts';
 import { randomUUID } from 'node:crypto';
 import type { SQLInputValue } from 'node:sqlite';
 import { z } from 'zod';
@@ -51,17 +53,12 @@ function insert(db:Db, table:Table, row:Row) {
   db.prepare('INSERT INTO m_video_'+table+' ('+keys.join(',')+') VALUES ('+keys.map(()=>'?').join(',')+')')
     .run(...keys.map(k=>row[k] as SQLInputValue));
 }
-function atomic<T>(db:Db, run:()=>T) {
-  db.exec('BEGIN IMMEDIATE');
-  try { const result = run(); db.exec('COMMIT'); return result; }
-  catch (error) { db.exec('ROLLBACK'); throw error; }
-}
 function ids(row:Row):string[] { return JSON.parse(String(row.videos)); }
 function collections(db:Db) { return db.prepare('SELECT * FROM m_video_collections ORDER BY name,id').all() as Row[]; }
 function write<T>(schema:z.ZodType<T>, label:string, run:(input:T, db:Db,
   save:(table:Table, before:Row|null, patch:Record<string,string|number|null>|null)=>string)=>string) {
   return { schema, risk:'reversible', describe:()=>label,
-    run(input,{db}) { return atomic(db,()=>{
+    run(input,{db}) { return transaction(db,()=>{
       const undo:Change[] = [];
       const id = run(input,db,(table,before,patch)=>{
         const id = before?.id ?? randomUUID();
@@ -78,7 +75,7 @@ function write<T>(schema:z.ZodType<T>, label:string, run:(input:T, db:Db,
       });
       return {result:{id},undo};
     }); },
-    undo(value,{db}) { atomic(db,()=>{
+    undo(value,{db}) { transaction(db,()=>{
       for (const change of (value as Change[]).slice().reverse()) {
         const {id,before,updated} = change;
         const name = table.parse(change.table);
@@ -114,12 +111,6 @@ function library(db:Db, filter?:z.infer<typeof filters>|null) {
     if (query && ![row.title,row.channel,row.note,...tags].some(s=>String(s).toLowerCase().includes(query))) return [];
     return [{...row,tags}];
   });
-}
-function csv(rows:unknown[][]) {
-  return rows.map(row=>row.map(v=>{
-    const s=String(v??'');
-    return '"'+(/^[\s]*[=+@-]|^[\t\r\n]/.test(s)?"'":'')+s.replaceAll('"','""')+'"';
-  }).join(',')).join('\r\n');
 }
 const listFields = (f:z.infer<typeof fields>)=>({...f,youtube_id:youtubeId(f.link),tags:JSON.stringify(f.tags)});
 export const actions = {

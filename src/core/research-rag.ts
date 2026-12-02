@@ -37,7 +37,7 @@ export function verify(output:unknown,passages:Passage[]) {
       bytes+=p.bytes;
       if(bytes>4*1024*1024) throw new AppError('invalid_response');
       const q=normalize(quote);
-      return {...p.source,quote,verified:!!q && p.normalized.includes(q)};
+      return {...p.source,quote,verified:Array.from(q).length>=10 && p.normalized.includes(q)};
     });
     return {...item,citations,basis:citations.some(c=>c.verified)?item.basis:'inference'};
   })}))};

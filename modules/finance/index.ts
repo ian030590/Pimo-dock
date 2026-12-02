@@ -7,7 +7,7 @@ export const actions = {
   'finance.import': {
     schema: importInput, risk: 'reversible', redact: ['token'], describe: () => '匯入存款明細',
     run: (input: z.infer<typeof importInput>, { db }: Context) => commitImport(db, input),
-    undo: (ids: string[], { db }: Context) => undoImport(db, ids)
+    undo: (ids: Parameters<typeof undoImport>[1], { db }: Context) => undoImport(db, ids)
   },
   'finance.edit': {
     schema: bankEdit, risk: 'reversible', describe: () => '修改銀行交易分類或項目',
